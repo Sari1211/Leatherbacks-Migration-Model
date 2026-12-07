@@ -1,0 +1,11 @@
+Parameter,Name in code,Value,Meaning
+r,decay_rate,0.1,Warming lowers offspring of type a by 10% below replacement
+s,sel_coeff,0.2,Extra offspring of type A compared with type a
+u,mut_rate,0.001,Chance that a type-a hatchling is born type A
+K,carrying_capacity,1000.0,Size where a population of only type A stops growing
+N_source,N_source_a,1000.0,"Size of the cool source beach (constant, all type a)"
+N0 (a),N_init_a,100.0,Starting number of type a
+N0 (A),N_init_A,0.0,Starting number of type A (no standing variation)
+T,max_gen,200.0,Generations simulated
+reps,n_replicates,100.0,Simulations per setting
+seed,seed,20261126.0,Random seed

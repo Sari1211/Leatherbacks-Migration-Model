@@ -1,93 +1,135 @@
-# Sea-Turtle Migration Model
+# Evolutionary rescue with migration: a sea-turtle case study
 
-A stochastic simulation of how immigration from a cooler source beach affects a sea-turtle population on a beach affected by warming.
+## THEE Research Practical 2026
 
-**Question:** How does immigration from a source population affect the demographic recovery and the establishment of an adapted type in a local sea-turtle population exposed to warming-related stress?
+**Authors:** Fadly Muhammad & Sara Costanzo\
+**Date:** November 30, 2026
 
-## Project structure
+### Overview
 
-| File | What it is for |
-|--------------------|----------------------------------------------------|
-| `Final Sea-Turtle_Migration-Model(beehive).Rmd` | Model code, plots, results table and a Shiny app. |
-| `parameters.csv` | Named parameter sets (`baseline`, `high`, `medium`, `verylow`). |
-| `README.md` | This file. |
+This project analyzes how immigration affects the probability of evolutionary rescue in a population exposed to warming. It was conducted as part of the Theoretical Research Practical at the University of Bern.
 
-## Requirements and installation
+In this scenario, a local nesting beach has warmed, so normal turtles (type `a`) leave fewer offspring than they need to replace themselves and the population declines. A heat-tolerant type (`A`) can arise from `a` by mutation and has a reproductive advantage. Every generation, a cool and constant source beach sends immigrants to the local beach, but all immigrants are normal turtles (type `a`). The simulations are used to assess whether the local population recovers and becomes dominated by heat-tolerant turtles, and how this depends on the immigration rate.
 
-- R (≥ 4.0), RStudio recommended
-- R packages `beeswarm`, `shiny` and `shinyWidgets`, installed once with:
+The base code for this project was provided by the [banklab](https://github.com/banklab/THEErp2025).
 
-``` r
-install.packages(c("beeswarm", "shiny", "shinyWidgets"))
-```
+### Main Questions
 
-## How to run
+The main question we want to answer is:
 
-1.  Put the `.Rmd` file and `parameters.csv` in the same folder.
-2.  Open that folder as an RStudio Project, or set it as the working directory with `setwd("path/to/folder")`.
-3.  Open the `.Rmd` file and click **Knit** to produce the plots and table.
-4.  To use the Shiny app, run its chunk directly in RStudio (the green ▶ button). A normal Knit creates a static document, so the app will not run there.
+- How does immigration of non-adapted individuals from a constant source population affect the demographic recovery and the establishment of an adapted type in a local population exposed to warming?
 
-The migration sweep runs 100 replicates × 1000 generations for each migration rate, so it can take a few minutes. Results are random; add `set.seed(42)` at the top for reproducible runs.
+  - Does increasing immigration always improve the chance of evolutionary rescue, or is there an intermediate immigration rate that works best?
 
-### Parameters and `parameters.csv`
+  - How does the selective advantage of the adapted type (`sel_coeff`) change the effect of immigration?
 
-`parameters.csv` holds named parameter sets in a column called `parameter_set`. Choose one in the `.Rmd`:
+  - How does the severity of warming (`decay_rate`) change the effect of immigration?
 
-``` r
-selected_set <- "high"   # baseline, high, medium or verylow
-```
+  - How long does it take until the adapted type makes up at least half of the population?
 
-Note: the simulations currently use the values written directly in the `simulate_pop()` calls in the `.Rmd`. To change a scenario, edit those values.
+### Variables & Parameters
 
-## How the model works
+Following you will find a table containing the most important variables and parameters used in our model. All values are set once in the chunk `model-parameters`.
 
-**Turtle types**
+**Taken from the base model:**
 
-- `a` – usual turtles, both local ones and immigrants. Warming reduces their offspring by `decay_rate`.
-- `A` – adapted turtles. Arise only by mutation from `a`. Grow at `sel_coeff − decay_rate`, limited by space on the beach.
+| Name | Meaning |
+|------------------------------------|------------------------------------|
+| `N_a`, `N_A` | current number of non-adapted (type `a`) and adapted (type `A`) turtles on the local beach (change over time) |
+| `N_init_a`, `N_init_A` | initial numbers of type `a` (100) and type `A` (0, no standing variation) |
+| `decay_rate` | negative effect of warming on the offspring of type `a` (default 0.1, i.e. 10% below replacement) |
+| `sel_coeff` | extra offspring of type `A` compared with type `a` (default 0.2; must be \> `decay_rate` to allow rescue) |
+| `mut_rate` | probability that a type-`a` offspring becomes type `A` (default 0.001) |
+| `max_gen` | number of generations simulated (200; a setting, not a model parameter; passed to `simulate_pop()` as the argument `t_max`) |
 
-**One generation**
+**Added to expand the model:**
 
-1.  Reproduction:
-    - `a` offspring \~ Poisson(`N_a × (1 − decay_rate)`)
-    - `A` offspring \~ Poisson(`N_A + N_A × (sel_coeff − decay_rate) × (1 − (N_a + N_A) / K)`)
-2.  If offspring exceed `K`, they are reduced to `K` by binomial sampling.
-3.  Mutation `a → A` \~ Poisson(`offsp_a × mut_rate`). Mutants move from `a` to `A`.
-4.  Immigration of `a` \~ Poisson(`N_source_a × mig_rate`).
-5.  Population is updated and capped at `K` again by binomial sampling.
+| Name | Meaning |
+|------------------------------------|------------------------------------|
+| `mig_rate` | immigration rate: expected number of immigrants per generation = `mig_rate` × `N_source_a` (all immigrants are type `a`) |
+| `N_source_a` | size of the cool source beach (1000 turtles; constant, all type `a`, not simulated) |
+| `carrying_capacity` | K (1000): size at which a population of only type `A` stops growing; crowding reduces the offspring of both types, but it is not a hard upper limit |
+| `migration_rates` | the eight immigration rates compared in the results (0 to 0.3, i.e. 0 to 300 immigrants per generation) |
+| `heat_migration`, `heat_s`, `heat_r` | values compared in the two heatmaps: seven immigration rates (0 to 0.3), five values of `sel_coeff` (0.12 to 0.4) and four values of `decay_rate` (0.02 to 0.15) |
+| `n_replicates` | number of simulations per parameter setting (100) |
+| `seed` | random seed (20261126), so that the report gives the same results every time it is knitted |
 
-**What to expect.** The simulations start with an empty beach (`N_init_a = 0`), so without immigration the population stays at zero. With immigrants, `a` levels off near `mig_rate × N_source_a / decay_rate` (e.g. `mig_rate = 0.1` fills the beach). This creates the key trade-off: more migration keeps the population up (*demographic rescue*), but immigrants also take up space and slow the spread of `A` (*swamping*).
+### Packages needed...
 
-**Parameters used in the main simulations**
+To run the code, the following packages are required.
 
-| Parameter | Meaning | Value |
-|-----------------------------|------------------------|-------------------|
-| `N_init_a`, `N_init_A` | Starting numbers of `a` and `A` | 0, 0 |
-| `decay_rate` | Negative effect of warming on offspring | 0.1 |
-| `sel_coeff` | Growth advantage of `A` | 0.2 |
-| `mut_rate` | Rate of `a → A` mutation per offspring | 0.001 |
-| `mig_rate` | Fraction of the source population arriving each generation | 0 (single run); 10⁻⁵ to 1 (sweep) |
-| `N_source_a` | Size of the source population (constant) | 1000 |
-| `t_max` | Number of generations | 1000 |
-| `carrying_capacity` (K) | Maximum population on the warming beach | 1000 |
-| `n_replicates` | Runs per migration rate | 100 |
+\- rmarkdown
 
-## Outputs
+\- knitr
 
-1.  **Results table** – numbers of `a` and `A` in the last six generations of the single run.
-2.  **Population dynamics plot** – total, `a` and `A` over time for the single run.
-3.  **Migration effect plot** – final `a`, `A` and total population across migration rates. Points are replicates (beeswarm); lines are means.
-4.  **Shiny app** ("Evolutionary Rescue Simulation") – an interactive, simplified version of the model. Sliders set the starting population, decline rate, selective advantage, mutation probability and number of generations. It shows population trajectories, the share of populations that rebound, and the expected rescue probability (Orr & Unckless 2014).
+\- beeswarm
 
-## Assumptions and limitations
+To run the interactive Shiny app (optional), you also need:
 
-- Warming is not modelled as temperature; `decay_rate` stands for its effect on reproduction.
-- All immigrants are type `a`; the source population is constant.
-- Generations do not overlap. No age structure, sex ratio or temperature-dependent sex determination.
-- `A` arises only by mutation, so adaptation is slow when `mut_rate` is low.
-- One generation is roughly 20–30 turtle years, so 1000 generations is a very long time span.
+\- shiny
 
-## Authors and context
+\- shinyWidgets
 
-Created by Fadly Muhammad and Sara Costanzo for Theoretical Ecology and Evolution, University of Bern, Fall 2026.
+If they have not been installed yet, you can do this as follows by using the command `install.packages(...)`:
+
+\- `install.packages("rmarkdown")`
+
+\- `install.packages("knitr")`
+
+\- `install.packages("beeswarm")`
+
+\- `install.packages("shiny")`
+
+\- `install.packages("shinyWidgets")`
+
+Our Markdown is intended to be knitted in the HTML version (just press **Knit** in RStudio). Knitting runs all simulations and takes about a minute or a few minutes, depending on the computer. The R version we used is printed in the report (section Implementation).
+
+### Files and functions
+
+To provide an overview of the various files in the repository, they are briefly listed and explained below:
+
+| Name | Meaning |
+|------------------------------------|------------------------------------|
+| `README.md` | Md file creating this explanation for the repository. |
+| `Sea-Turtle_Migration_Model_Report.Rmd` | The report notebook of our project, which runs the simulations and includes the actual code used for the project. |
+| `Sea-Turtle_Migration_Model_Report.html` | The knitted html version of our report. |
+| `Sea-Turtle_Migration_Model_Report.pdf` | The pdf version of our report (optional; knitting to pdf needs a LaTeX installation). |
+| `AI prompts` | This file gives transparency about the use of AI during our project, showing all the AI prompts. |
+| `Final_THEE-Sea-Turtle_Evolutionary_Rescue_Presentation.pptx` | The slides of our final presentation. All figures in it are made by the report (main text and Appendix B). |
+
+### Structure overview of the code
+
+The report notebook is broadly organized into the following sections:
+
+- Title
+- Authors
+- Abstract
+- Introduction
+- Model & Methods
+- Results
+- Discussion
+- Conclusion
+- Author contributions & AI usage statement
+- References
+- Appendix A (complete analysis code)
+- Appendix B (additional figures used in the presentation)
+
+The actual code can be found in the Model & Methods and Results sections and contains six code sections (before them, the chunk `lifecycle` draws the life-cycle diagram, Figure 1):
+
+1\. Model parameters and random seed (one chunk: `model-parameters`)
+
+2\. Calculations for one generation of the population: reproduction, mutation and immigration (one chunk: `simulate-one-gen`, plus a quick check)
+
+3\. Trajectory of the population over time (one chunk: `simulate-pop`)
+
+4\. Example trajectory with 20 immigrants per generation (one chunk: `plot1-trajectory`)
+
+5\. Analyses with varying model parameters: effect of migration, heatmaps for migration × selection and migration × warming, and time until adaptation (several chunks, each with its table or figure)
+
+6\. Interactive Shiny app (one chunk: `shiny-app`; it is not run when knitting and can be started in RStudio after running the model chunks)
+
+The Discussion also contains two short chunks (`analytical-check`, `branching-check`) that compare the simulation results with simple calculations from the model equations.
+
+Appendix B contains the chunks for the extra presentation figures (all names start with `presfig-`). Each of them starts with `set.seed(seed)`, so they are reproducible and do not change any result in the main text.
+
+
