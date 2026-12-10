@@ -1,0 +1,43 @@
+---
+title: "Haploid selection simulation"
+output:
+  html_document:
+    df_print: paged
+---
+
+This notebook simulates deterministic selection of a beneficial (mutant) allele in a haploid model and plots the allele frequency over time.
+
+This code is just a test to see if your RStudio is working.
+
+## Simulating haploid selection without genetic drift
+
+The following function defines the recursion equation of the model. Given an allele frequency `p` in the current generation and a selection coefficient `s`, the function calculates the allele frequency in the next generation.
+
+```{r}
+f <- function(p, s) {
+	return(p*(1+s)/(p*(1+s)+(1-p)))
+}
+```
+
+The following function iterates the recursion equation, i.e. simulates the model:
+
+```{r}
+simulate <- function(p0, s, tmax) {
+	p <- rep(NA, tmax+1) # empty vector of allele frequencies
+	p[1] <- p0 # initial value is set to p0
+	for(t in 1:tmax) { # do something tmax times
+		p[t+1] <- f(p[t], s) # the something: calculate frequency in the next generation
+	}
+	return(p) # return the final vector of allele frequencies
+}
+```
+
+We can now run some trials and plot the results:
+
+```{r}
+# To run the simulation, only a single line of code is necessary:
+p <- simulate(0.001, 0.1, 200)
+
+# And we can plot the result:
+plot(p,type="l",xlab="Generation",ylab="Allele frequency",ylim=c(0,1))
+```
