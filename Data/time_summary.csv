@@ -1,9 +1,0 @@
-Migration rate m,Expected immigrants per generation,Mean generation of adaptation,Simulations that adapted (%)
-0.0,0,22.5,19
-0.001,1,72.9,51
-0.003,3,85.7,64
-0.01,10,90.3,87
-0.02,20,90.2,96
-0.05,50,94.9,100
-0.1,100,150.9,80
-0.3,300,NA,0
