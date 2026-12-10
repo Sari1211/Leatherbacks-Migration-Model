@@ -1,0 +1,131 @@
+---
+title: "Evolutionary rescue by migration in discrete time"
+author: "Claudia Bank (assisted by Claude Opus 5.5)"
+date: "2026-10-19"
+output:
+  html_document:
+    df_print: paged
+  pdf_document: default
+---
+
+This notebook extends the basic evolutionary rescue model to two habitat patches. Instead of a mutation that improves survival in the new environment, the beneficial allele now changes **how much an individual migrates**. The population can be rescued if dispersers reach a refuge and establish a new population there before the population in the original habitat goes extinct.
+
+------------------------------------------------------------------------
+
+## The model
+
+### Patches
+
+- The **home patch** deteriorates after a sudden environmental change and does not recover. As in the basic model, every individual there has a growth factor of $(1-r)$, where $r$ is the decay rate.
+- The **refuge** is a good habitat that is initially empty. Individuals there have a growth factor of $(1+g)$ at low density. Growth in the refuge is density-dependent (Beverton-Holt form), with carrying capacity $K$: the expected number of offspring of $N$ individuals is $$N \cdot \frac{1+g}{1 + g \cdot N_{ref}/K},$$ where $N_{ref}$ is the total population size in the refuge. A population in the refuge therefore grows towards $K$ and stays there.
+
+### Genotypes
+
+There are two haploid genotypes, which differ only in their migration probability:
+
+- **sedentary** (a): migration probability $m_a$ (usually 0 or very small)
+- **disperser** (D): migration probability $m_D > 0$
+
+Within a patch, both genotypes have the same growth factor. Their only difference is that dispersers can move to the other patch. We only consider standing genetic variation: the dispersers are present at the beginning, and there is no mutation.
+
+### Life cycle
+
+Generations do not overlap. In each generation:
+
+1.  **Reproduction:** in each patch, the number of offspring of each genotype is drawn from a Poisson distribution with the expected values given above. The parents die.
+2.  **Migration:** each offspring moves to the other patch with the migration probability of its genotype (binomial distribution). This happens once, at birth. Migration is symmetric: offspring born in the refuge can move back to the home patch.
+3.  **Cost of migration:** each migrant survives the move with probability $1-c$.
+
+The offspring that stayed, together with the surviving migrants, form the next generation.
+
+## List of variables and parameters
+
+- `pop` current population sizes, in the order (sedentary in home, disperser in home, sedentary in refuge, disperser in refuge)
+- `N_init_a` initial number of sedentary individuals in the home patch (positive integer)
+- `N_init_D` initial number of dispersers in the home patch (non-negative integer); the refuge starts empty
+- `decay_rate` decay rate $r$ in the home patch (should be \>0)
+- `growth_ref` growth rate $g$ in the refuge at low density (should be \>0)
+- `K` carrying capacity of the refuge
+- `m_a`, `m_D` migration probabilities of sedentary individuals and dispersers (between 0 and 1)
+- `mig_cost` probability $c$ of dying during migration (between 0 and 1)
+- `t_max` number of generations after which to stop the simulation. The simulation stops earlier if the population goes extinct.
+
+## Simulate one generation
+
+```{r}
+simulate_one_gen <- function(pop, decay_rate, growth_ref, K, m_a, m_D, mig_cost) {
+  # pop contains (a in home, D in home, a in refuge, D in refuge)
+  N_ref <- pop[3] + pop[4]
+
+  # 1. reproduction
+  # home patch: decline at rate decay_rate
+  offsp_home <- rpois(2, pop[1:2] * (1 - decay_rate))
+  # refuge: density-dependent growth
+  offsp_ref <- rpois(2, pop[3:4] * (1 + growth_ref) / (1 + growth_ref * N_ref / K))
+
+  # 2. migration: number of offspring of each genotype that leave their patch
+  mig_rates <- c(m_a, m_D)
+  leave_home <- rbinom(2, offsp_home, mig_rates)
+  leave_ref <- rbinom(2, offsp_ref, mig_rates)
+
+  # 3. cost of migration: number of migrants that survive the move
+  arrive_ref <- rbinom(2, leave_home, 1 - mig_cost)
+  arrive_home <- rbinom(2, leave_ref, 1 - mig_cost)
+
+  # new population sizes: offspring that stayed plus surviving migrants
+  home_new <- offsp_home - leave_home + arrive_home
+  ref_new <- offsp_ref - leave_ref + arrive_ref
+
+  return(c(home_new, ref_new))
+}
+# Test the function
+print(simulate_one_gen(c(990, 10, 0, 0), 0.1, 0.5, 500, 0, 0.1, 0.2))
+```
+
+## Simulate a population trajectory
+
+```{r}
+simulate_pop <- function(N_init_a, N_init_D, decay_rate, growth_ref, K, m_a, m_D, mig_cost, t_max) {
+  # create the matrix in which to save the results (one row per generation)
+  pop_matrix <- matrix(NA, nrow = t_max + 1, ncol = 4)
+  # all individuals start in the home patch, the refuge is empty
+  pop_matrix[1, ] <- c(N_init_a, N_init_D, 0, 0)
+
+  for (t in 1:t_max) {
+    pop_matrix[t + 1, ] <- simulate_one_gen(pop_matrix[t, ], decay_rate, growth_ref, K, m_a, m_D, mig_cost)
+    # stop the simulation if the whole population is extinct
+    if (sum(pop_matrix[t + 1, ]) == 0) break
+  }
+
+  # remove the rows that were never filled (if the simulation stopped early)
+  pop_matrix <- pop_matrix[!is.na(pop_matrix[, 1]), , drop = FALSE]
+  rownames(pop_matrix) <- 0:(nrow(pop_matrix) - 1)
+  colnames(pop_matrix) <- c("a_home", "D_home", "a_ref", "D_ref")
+  return(pop_matrix)
+}
+
+# set the parameters
+N_init_a <- 990
+N_init_D <- 10
+decay_rate <- 0.1
+growth_ref <- 0.5
+K <- 500
+m_a <- 0
+m_D <- 0.1
+mig_cost <- 0.2
+max_gen <- 200
+
+# create your simulation data
+output <- simulate_pop(N_init_a, N_init_D, decay_rate, growth_ref, K, m_a, m_D, mig_cost, max_gen)
+print(tail(output))
+
+# plot the population sizes in both patches
+x_range <- 0:(nrow(output) - 1)
+plot(x_range, output[, "a_home"] + output[, "D_home"], type = 'l', ylim = c(0, max(output, K)),
+     xlab = "Generation", ylab = "Population size")
+lines(x_range, output[, "a_ref"] + output[, "D_ref"], col = "darkgreen")
+lines(x_range, output[, "D_home"], col = "red", lty = 2)
+lines(x_range, output[, "D_ref"], col = "red", lty = 3)
+legend("topright", legend = c("home (total)", "refuge (total)", "dispersers in home", "dispersers in refuge"),
+       col = c("black", "darkgreen", "red", "red"), lty = c(1, 1, 2, 3))
+```

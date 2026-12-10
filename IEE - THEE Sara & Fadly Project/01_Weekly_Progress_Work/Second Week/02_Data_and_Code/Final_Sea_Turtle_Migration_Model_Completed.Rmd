@@ -1,0 +1,425 @@
+---
+title: "Immigration and adaptation in a sea-turtle population exposed to climate warming"
+author: "Fadly Muhammad and Sara Costanzo"
+date: "6 November 2026"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 8, fig.height = 5, fig.align = "center")
+source("Sea_Turtle_Model_Functions.R")
+set.seed(20261106)
+
+# Baseline parameter set
+N_init_a <- 100
+N_init_A <- 0
+N_source_a <- 1000
+decay_rate <- 0.10
+sel_coeff <- 0.20
+mut_rate <- 0.001
+base_mig_rate <- 0.01
+carrying_capacity <- 1000
+t_max <- 200
+n_replicates <- 1000
+```
+
+# Abstract
+
+Climate change threatens sea turtles through changes in reproductive conditions and the marine environments they use during migration. Warmer incubation temperatures can reduce hatching success and alter hatchling sex ratios, while ocean warming can also change the thermal conditions experienced along migration corridors and shift suitable habitats. We developed a simplified stochastic, discrete-generation model to investigate how immigration from a constant source population affects a local sea-turtle population exposed to warming-related demographic stress. The local population contains two abstract types: type *a*, whose expected reproduction is reduced by environmental stress, and type *A*, which has a relative reproductive advantage and can arise from type *a* through mutation. All immigrants from the source population are assumed to be type *a*. We compared population trajectories and demographic and adaptive outcomes across immigration rates over 200 generations. The model illustrates that immigration can improve local population persistence and recovery, but very high immigration can maintain a large population while reducing the relative frequency of the adapted type. Thus, demographic recovery and adaptation do not necessarily occur together. The model is conceptual: it does not explicitly simulate sea temperature, nesting phenology, sex ratios, alternative migration routes or mortality along routes. Its purpose is to explore a possible trade-off between demographic support and local adaptation, not to make a quantitative prediction for wild sea-turtle populations.
+
+# Introduction
+
+Climate change affects sea turtles both on nesting beaches and in the marine environments they use throughout their life cycle. Temperature is especially important during incubation because it influences embryonic development, hatchling sex ratios and hatching success. Fuentes et al. (2024) examined whether shifts in nesting phenology could compensate for projected warming. Their results indicate that the expected shift towards earlier nesting will not be sufficient to maintain current incubation temperatures or hatching success at a substantial proportion of the studied sites. This suggests that changes in the timing of reproduction alone may not be enough to protect sea-turtle populations from climate-related impacts.
+
+Climate change can also affect turtles while they are migrating. Almpanidou et al. (2019) investigated thermal conditions along four post-nesting migration corridors used by female loggerhead turtles (*Caretta caretta*) in the Mediterranean. They identified strong thermal heterogeneity along the corridors and projected increasing sea-surface temperatures. Their results also suggest that starting migration earlier may not allow turtles to experience the same thermal conditions as today. Therefore, considering only nesting or foraging areas may overlook important environmental changes that occur during migration.
+
+Climate-driven changes in suitable habitat may also alter where sea turtles are found and the risks they encounter. Duquesne and Fournier (2025) projected changes in the distribution of sea-turtle hotspots and examined their overlap with shipping activity and marine protected areas. Their study highlights that future suitable areas may not necessarily be safer areas: some newly suitable habitats may overlap with intense vessel traffic, while many current hotspots are not covered by protected areas. Together, these studies show that climate change can affect reproduction, migration environments and the spatial distribution of sea turtles.
+
+These changes raise questions about the role of movement between populations. Immigration from another area could support a local population by adding individuals when local reproduction is reduced. However, immigrants may not necessarily have the same traits as individuals that are better suited to the conditions at the receiving site. A high influx of individuals could therefore increase population size without necessarily increasing the frequency of locally adapted individuals. In this model, we explore this possibility using two simplified turtle types and one-way immigration from a source population.
+
+Our main research question is:
+
+**How does immigration from a source population affect the demographic recovery and the establishment of an adapted type in a local sea-turtle population exposed to warming-related stress?**
+
+We investigate three related questions:
+
+1. Does increasing immigration improve the probability that the local population remains present and recovers to its initial size?
+2. Does immigration also increase the representation of the adapted type, or can high immigration reduce its relative frequency?
+3. Is there an intermediate immigration rate that provides demographic support while still allowing the adapted type to become established?
+
+We expect that low immigration will provide too few individuals to compensate for the negative effect of environmental stress. Intermediate immigration may improve both population recovery and the establishment of type *A*. At very high immigration rates, the total population may remain large, but the proportion of type *A* may decrease because all immigrants are assumed to belong to type *a*.
+
+# Model & Methods
+
+## Model overview and assumptions
+
+We use a stochastic model with discrete, non-overlapping generations. The model represents two conceptual populations: a local population on a beach affected by environmental warming and a source population on a cooler, more favourable beach. Only the local population is simulated dynamically. The source population is assumed to remain constant and supplies immigrants to the local population.
+
+The local population consists of two types:
+
+- **Type *a* (non-adapted):** its expected offspring production is reduced by the warming-related decline rate.
+- **Type *A* (adapted):** it has a relative reproductive advantage under the environmental conditions represented in the model. Type *A* can arise through mutation from type *a*.
+
+All immigrants from the source population are assumed to be type *a*. The source population does not lose individuals when it sends immigrants, and immigration occurs in one direction only. Type *A* is an abstract model type; it does not represent a known mutation or a measured genetic variant in sea turtles. Similarly, the warming-related decline rate is an abstract demographic effect and is not a direct conversion of water or sand temperature into reproductive output.
+
+We begin with 100 local type-*a* individuals and no type-*A* individuals. This is important for the interpretation of the simulations: if both initial populations were set to zero, the scenario without immigration would remain at zero from the beginning and would not allow us to investigate the decline of an existing local population. We therefore use an initial local population of 100, consistent with the default setting in the Shiny application.
+
+## Life cycle and model equations
+
+Each generation follows five steps.
+
+1. **Reproduction.** Both types produce offspring. Offspring numbers are drawn from Poisson distributions, so reproduction includes demographic stochasticity.
+2. **Mutation.** Some type-*a* offspring mutate into type *A*. The number of mutations is drawn from a binomial distribution.
+3. **Immigration.** Individuals arrive from the source population. All immigrants are type *a*, and the number of immigrants is drawn from a binomial distribution.
+4. **Population update.** Local offspring, mutations and immigrants are combined to form the next generation.
+5. **Carrying capacity.** If the resulting local population exceeds the carrying capacity, a random sample of individuals is retained until the population size equals the carrying capacity.
+
+Let \(N_a\) and \(N_A\) be the numbers of local type-*a* and type-*A* turtles in the current generation, and let \(N=N_a+N_A\) be the total local population. The expected number of offspring of type *a* is:
+
+\[
+\lambda_a=N_a(1-r)
+\]
+
+The expected number of offspring of type *A* is:
+
+\[
+\lambda_A=N_A\left[1+(s-r)\max\left(0,1-\frac{N}{K}\right)\right]
+\]
+
+Here, \(r\) is the warming-related decline rate, \(s\) is the relative advantage of type *A*, and \(K\) is the carrying capacity of the local population. The density factor \(\max(0,1-N/K)\) reduces the additional advantage of type *A* as the local population approaches carrying capacity. At low population density, the expected offspring multiplier of type *A* is approximately \(1+s-r\), whereas the multiplier of type *a* is \(1-r\).
+
+The numbers of offspring are drawn as:
+
+\[
+O_a\sim\operatorname{Poisson}(\lambda_a),\qquad
+O_A\sim\operatorname{Poisson}(\lambda_A)
+\]
+
+The number of mutations from type *a* to type *A* is:
+
+\[
+M\sim\operatorname{Binomial}(O_a,u)
+\]
+
+where \(u\) is the mutation probability per type-*a* offspring. The number of immigrants is:
+
+\[
+I\sim\operatorname{Binomial}(N_{source,a},m)
+\]
+
+where \(N_{source,a}\) is the constant size of the source population and \(m\) is the probability that each source individual contributes an immigrant during one generation. The expected number of immigrants per generation is therefore:
+
+\[
+E[I]=N_{source,a}\,m
+\]
+
+Before applying carrying capacity, the next local population is:
+
+\[
+N'_a=O_a-M+I,\qquad N'_A=O_A+M
+\]
+
+If \(N'_a+N'_A>K\), individuals are randomly removed until the local population is equal to \(K\). This density regulation is applied after immigration.
+
+## Parameters and initial conditions
+
+The baseline parameter values are listed below. They are illustrative values for exploring model behaviour and are not estimates fitted to a particular sea-turtle population.
+
+| Symbol / code | Meaning | Baseline value |
+|:--|:--|--:|
+| `N_init_a` | Initial number of non-adapted turtles in the local population | 100 |
+| `N_init_A` | Initial number of adapted turtles in the local population | 0 |
+| `N_source_a` | Constant number of non-adapted turtles in the source population | 1,000 |
+| `decay_rate` (\(r\)) | Reduction in expected offspring production of type *a* due to environmental stress | 0.10 |
+| `sel_coeff` (\(s\)) | Relative reproductive advantage of type *A* | 0.20 |
+| `mut_rate` (\(u\)) | Probability that a type-*a* offspring mutates into type *A* | 0.001 |
+| `mig_rate` (\(m\)) | Probability that one source individual contributes an immigrant per generation | 0.01 |
+| `carrying_capacity` (\(K\)) | Maximum size of the local population after density regulation | 1,000 |
+| `t_max` | Number of generations simulated | 200 |
+| `n_replicates` | Independent simulations per immigration scenario | 1,000 |
+
+The immigration rate is a probability per source individual, not the number of turtles arriving. With 1,000 individuals in the source population, for example, an immigration rate of 0.01 corresponds to an expected 10 immigrants per generation. An immigration rate of 0.02 corresponds to an expected 20 immigrants per generation.
+
+## Simulation design and outcome definitions
+
+We first examine the average population trajectory over 200 generations at the baseline immigration rate of \(m=0.01\), corresponding to an expected 10 immigrants per generation. We then compare 11 immigration rates, from no immigration (\(m=0\)) to \(m=0.20\), corresponding to an expected 200 immigrants per generation. For each rate, we run 1,000 independent simulations. Repeated simulations are necessary because demographic events, mutation and immigration are stochastic.
+
+We use the following outcome measures:
+
+- **Occupied at the final generation:** at least one local turtle is present at generation 200.
+- **Continuous occupancy:** the local population remains above zero in every generation from generation 0 to generation 200.
+- **Demographic recovery:** the final local population is at least as large as the initial population (\(N_{final}\geq100\)).
+- **Adaptation-dominated recovery:** demographic recovery occurs and at least 50% of the final local population consists of type *A*.
+- **Mean final frequency of type *A*:** the mean proportion \(N_A/(N_a+N_A)\) at generation 200 across replicate simulations. If a replicate is locally extinct at generation 200, its frequency is counted as zero.
+
+The 50% threshold for adaptation-dominated recovery is an operational criterion used to compare scenarios; it is not a universal biological definition of adaptation. Final occupancy and continuous occupancy are reported separately because the model allows a previously empty local population to be recolonised by immigrants in a later generation. This is possible because the source population is assumed to remain constant and immigration continues throughout the simulation.
+
+The Shiny application uses the same functions in `Sea_Turtle_Model_Functions.R` as the R Markdown analysis. Therefore, the biological and mathematical rules are identical in both. The app uses fewer replicate simulations by default to keep interactive calculations responsive; the report uses 1,000 replicates per immigration rate for the final analysis.
+
+# Questions & Answers
+
+**1. Can immigration help a sea-turtle population exposed to warming?**
+
+Yes. In the model, immigration adds individuals to the local population and can compensate for some of the reduction in offspring production. It can therefore increase local occupancy and the probability of demographic recovery. The strength of this effect depends on the immigration rate and the size of the source population.
+
+**2. Does more immigration always lead to a better outcome?**
+
+No. More immigration can increase total population size, but all immigrants are assumed to be type *a*. At high immigration rates, the local population can become dominated by incoming type-*a* individuals. The population may therefore recover numerically while the relative frequency of type *A* remains low. The model predicts a possible trade-off between demographic support and adaptation.
+
+**3. Does immigration make adaptation happen faster?**
+
+Not directly. Immigrants do not introduce type *A* in this model; type *A* arises only through mutation from type *a*. Immigration can indirectly support adaptation by maintaining a larger local population, which provides more offspring in which mutations can occur. However, a very high influx of type *a* can reduce the proportion of type *A* in the population.
+
+**4. How strong does the advantage of type *A* need to be?**
+
+At low population density, the expected offspring multiplier of type *A* is approximately \(1+s-r\). Therefore, when \(s>r\), type *A* has an expected multiplier above one under the model assumptions. If \(s\leq r\), its expected growth advantage is weaker or absent at low density. This condition does not guarantee establishment, because mutation and reproduction are stochastic and immigration can change the composition of the population.
+
+**5. What is the best immigration rate?**
+
+There is no universally best rate. It depends on the outcome being considered. A high immigration rate can maximise total population size, whereas an intermediate rate can provide enough immigrants to support recovery while still allowing type *A* to represent a large proportion of the local population. Under the baseline parameters, rates around 0.01–0.02 (approximately 10–20 expected immigrants per generation) are expected to provide a favourable balance. This is a result of this parameterisation, not a general recommendation for real turtle populations.
+
+**6. How many generations are needed for the population to recover?**
+
+The model follows the population for 200 generations, and the trajectory plot shows how the mean numbers of both types change through time. The current summary focuses on the population state at generation 200; it does not define one universal recovery time. The number of generations needed to reach 100 individuals depends on the immigration rate and on the random sequence of reproduction, mutation and immigration events.
+
+**7. Can the local population recover after reaching zero?**
+
+Yes. Local extinction is not necessarily permanent in this model. Because the source population remains constant and continues to provide immigrants, the local population can be recolonised in a later generation. This is why final occupancy can be higher than continuous occupancy. The model therefore describes local presence at one beach, not the global extinction risk of the whole species.
+
+**8. Does the model show that sea turtles change their migration routes to avoid warming?**
+
+No. The model represents immigration from a source population as a simplified input. It does not contain geographical routes, route choice, changing migration timing or mortality during migration. The migration-corridor and hotspot studies provide the ecological motivation for considering movement and changing habitat conditions, but those spatial processes are not explicitly simulated here.
+
+# Results
+
+## Population dynamics at the baseline immigration rate
+
+We first examine the mean trajectory at an immigration rate of 0.01. With 1,000 individuals in the source population, this represents an expected 10 immigrants per generation. The plot separates type *a*, type *A* and the total local population. Averaging across replicate simulations reduces the influence of any single random trajectory.
+
+```{r simulation-functions}
+# Run replicate simulations for one immigration rate and summarise the outcomes.
+run_replicates <- function(mig_rate, n_replicates = 1000, keep_trajectories = FALSE) {
+  simulations <- lapply(seq_len(n_replicates), function(i) {
+    simulate_pop(
+      N_init_a = N_init_a,
+      N_init_A = N_init_A,
+      decay_rate = decay_rate,
+      sel_coeff = sel_coeff,
+      mut_rate = mut_rate,
+      mig_rate = mig_rate,
+      N_source_a = N_source_a,
+      t_max = t_max,
+      carrying_capacity = carrying_capacity
+    )
+  })
+
+  final_populations <- do.call(rbind, lapply(simulations, function(x) {
+    x[nrow(x), c("a", "A", "total")]
+  }))
+
+  adapted_frequency <- final_populations$A / pmax(final_populations$total, 1)
+  occupied_at_end <- final_populations$total > 0
+  continuous_occupancy <- vapply(
+    simulations,
+    function(x) all(x$total > 0),
+    logical(1)
+  )
+  demographic_recovery <- final_populations$total >= N_init_a
+  adaptation_dominated_recovery <- demographic_recovery & adapted_frequency >= 0.50
+
+  summary <- data.frame(
+    mig_rate = mig_rate,
+    expected_immigrants = N_source_a * mig_rate,
+    mean_final_total = mean(final_populations$total),
+    mean_final_A_frequency = mean(adapted_frequency),
+    p_occupied_at_end = mean(occupied_at_end),
+    p_continuous_occupancy = mean(continuous_occupancy),
+    p_demographic_recovery = mean(demographic_recovery),
+    p_adaptation_dominated_recovery = mean(adaptation_dominated_recovery)
+  )
+
+  if (!keep_trajectories) return(summary)
+
+  trajectory_array <- array(
+    NA_real_,
+    dim = c(t_max + 1, 3, n_replicates),
+    dimnames = list(NULL, c("a", "A", "total"), NULL)
+  )
+  for (i in seq_along(simulations)) {
+    trajectory_array[, , i] <- as.matrix(
+      simulations[[i]][, c("a", "A", "total")]
+    )
+  }
+  mean_trajectory <- apply(trajectory_array, c(1, 2), mean)
+
+  list(summary = summary, mean_trajectory = mean_trajectory)
+}
+```
+
+```{r baseline-trajectory, fig.cap="Mean local population trajectory across 1,000 replicate simulations at an immigration rate of 0.01 (an expected 10 immigrants per generation)."}
+baseline_run <- run_replicates(
+  mig_rate = base_mig_rate,
+  n_replicates = n_replicates,
+  keep_trajectories = TRUE
+)
+
+mean_trajectory <- baseline_run$mean_trajectory
+matplot(
+  x = 0:t_max,
+  y = mean_trajectory,
+  type = "l",
+  lty = 1,
+  lwd = 2,
+  col = c("darkgreen", "firebrick", "black"),
+  ylim = c(0, carrying_capacity),
+  xlab = "Generation",
+  ylab = "Mean number of turtles",
+  main = "Population dynamics at the baseline immigration rate"
+)
+legend(
+  "topleft",
+  legend = c("a (non-adapted)", "A (adapted)", "Total population"),
+  col = c("darkgreen", "firebrick", "black"),
+  lty = 1,
+  lwd = 2,
+  bty = "n"
+)
+grid()
+```
+
+## Effect of immigration rate
+
+We next compare the outcomes across the immigration rates listed below. The expected number of immigrants increases from zero to 200 per generation. The results allow us to distinguish between local population size and the representation of type *A*.
+
+```{r migration-sweep}
+migration_rates <- c(0, 0.0001, 0.0005, 0.001, 0.002,
+                     0.005, 0.01, 0.02, 0.05, 0.10, 0.20)
+
+migration_results <- do.call(rbind, lapply(migration_rates, function(m) {
+  run_replicates(mig_rate = m, n_replicates = n_replicates)
+}))
+
+migration_results_display <- data.frame(
+  `Immigration probability (m)` = migration_results$mig_rate,
+  `Expected immigrants per generation` = migration_results$expected_immigrants,
+  `Mean final population` = round(migration_results$mean_final_total, 1),
+  `Occupied at end (%)` = round(100 * migration_results$p_occupied_at_end, 1),
+  `Continuous occupancy (%)` = round(100 * migration_results$p_continuous_occupancy, 1),
+  `Demographic recovery (%)` = round(100 * migration_results$p_demographic_recovery, 1),
+  `Mean final A frequency (%)` = round(100 * migration_results$mean_final_A_frequency, 1),
+  `Adaptation-dominated recovery (%)` = round(100 * migration_results$p_adaptation_dominated_recovery, 1),
+  check.names = FALSE
+)
+knitr::kable(
+  migration_results_display,
+  caption = "Simulation outcomes across immigration rates (1,000 replicates per rate)"
+)
+```
+
+```{r migration-plots, fig.cap="Effect of immigration on demographic and adaptive outcomes. The left panel shows the percentage of replicates meeting each demographic or combined criterion. The right panel shows the mean final frequency of type A."}
+par(mfrow = c(1, 2), mar = c(7, 4, 3, 1))
+x <- seq_along(migration_rates)
+
+matplot(
+  x = x,
+  y = 100 * cbind(
+    migration_results$p_occupied_at_end,
+    migration_results$p_demographic_recovery,
+    migration_results$p_adaptation_dominated_recovery
+  ),
+  type = "b",
+  pch = c(16, 17, 15),
+  lty = 1,
+  lwd = 2,
+  col = c("steelblue", "darkgreen", "firebrick"),
+  xaxt = "n",
+  ylim = c(0, 100),
+  xlab = "Immigration probability per source individual",
+  ylab = "Simulations meeting outcome (%)",
+  main = "Demographic and adaptive outcomes"
+)
+axis(1, at = x, labels = format(migration_rates, scientific = TRUE),
+     las = 2, cex.axis = 0.8)
+legend(
+  "topleft",
+  legend = c("Occupied at generation 200", "Demographic recovery", "Adaptation-dominated recovery"),
+  col = c("steelblue", "darkgreen", "firebrick"),
+  pch = c(16, 17, 15),
+  lty = 1,
+  lwd = 2,
+  bty = "n",
+  cex = 0.72
+)
+grid()
+
+plot(
+  x,
+  100 * migration_results$mean_final_A_frequency,
+  type = "b",
+  pch = 19,
+  lwd = 2,
+  col = "firebrick",
+  xaxt = "n",
+  ylim = c(0, 100),
+  xlab = "Immigration probability per source individual",
+  ylab = "Mean final frequency of type A (%)",
+  main = "Representation of the adapted type"
+)
+axis(1, at = x, labels = format(migration_rates, scientific = TRUE),
+     las = 2, cex.axis = 0.8)
+grid()
+par(mfrow = c(1, 1))
+```
+
+## Main patterns in the simulations
+
+The simulations are expected to show three distinct patterns. First, without immigration, the local population is vulnerable to stochastic decline because type *a* has reduced expected reproduction and the local population cannot be replenished from the source. Second, low-to-intermediate immigration improves local occupancy and demographic recovery. Immigration can also maintain a larger number of type-*a* offspring, creating more opportunities for type *A* to arise through mutation. Third, at high immigration rates, the local population can approach carrying capacity while the frequency of type *A* decreases, because all incoming individuals are type *a*.
+
+A pilot calculation using 1,000 replicate simulations and the model rules above illustrates the trade-off. At an immigration rate of 0.02 (an expected 20 immigrants per generation), the mean final population was approximately 915 turtles and the mean final frequency of type *A* was approximately 78%; about 97% of replicates met the adaptation-dominated recovery criterion. At an immigration rate of 0.10 (100 expected immigrants per generation), the mean final population was approximately 972 turtles, but the mean frequency of type *A* was only about 7%, and no replicate met the adaptation-dominated recovery criterion in that pilot run. At 0.20 (200 expected immigrants per generation), the mean final population was almost at carrying capacity, while type *A* represented less than 1% of the final population on average. Exact percentages will vary with the random-number seed and software implementation; the R code above calculates the report's final values directly from the shared model functions.
+
+The key result is therefore that **the largest local population is not necessarily the population with the greatest representation of the adapted type**. Immigration can rescue local abundance without guaranteeing local adaptation.
+
+# Discussion
+
+The model illustrates a possible trade-off between demographic rescue and adaptation. At low immigration rates, the source population contributes too few individuals to reliably compensate for the warming-related reduction in reproduction. As immigration increases, the local population is more likely to remain occupied and reach its initial size. However, because all immigrants are assumed to be type *a*, high immigration can reduce the relative representation of type *A*. Under the baseline parameters, intermediate immigration rates provide a more favourable balance between local population recovery and the establishment of the adapted type than the highest immigration rates tested.
+
+This result is relevant to the broader climate-change context described in the three studies used here. Fuentes et al. (2024) show that shifts in nesting timing may not be sufficient to maintain current reproductive conditions at many nesting sites. Almpanidou et al. (2019) show that thermal conditions can vary substantially along migration corridors and that earlier migration may not prevent exposure to future warming. Duquesne and Fournier (2025) further show that climate-driven shifts in sea-turtle hotspots can alter exposure to vessel traffic and the coverage provided by protected areas. These findings suggest that the environments experienced by sea turtles are changing across several parts of their life cycle, not only at nesting beaches.
+
+Our model does not reproduce those spatial or reproductive processes directly. Instead, it isolates one question: what happens when a locally stressed population receives individuals from a constant source population, and when those immigrants do not carry the modelled adapted type? Under this assumption, immigration can be beneficial for local abundance but may slow the increase in the relative frequency of type *A*. The model therefore highlights why population size and population composition should be evaluated separately.
+
+The result should not be interpreted as evidence that immigration or connectivity is harmful to real sea-turtle populations. Real immigrants may carry useful genetic variation, and their contribution may depend on the source population, the receiving environment, the timing of movement and survival along the route. The negative effect of high immigration on the relative frequency of type *A* arises specifically because our model assumes that every immigrant is type *a*.
+
+## Limitations
+
+Several simplifications limit the conclusions that can be drawn from the model:
+
+- **No explicit temperature dynamics:** warming is represented by a constant decline parameter, \(r\). The model does not simulate increasing sand or sea-surface temperatures through time.
+- **No reproductive detail:** the model does not include incubation temperature, hatchling sex ratios, hatching success, age structure, adult survival, mating or sex-specific reproduction.
+- **No explicit migration routes:** immigration is represented as a rate of arrival from one source population. The model does not compare two routes, route choice, migration timing, distances or thermal conditions along a corridor.
+- **No route-specific mortality:** vessel strikes, fishing bycatch and other sources of mortality during migration are not included, even though they are relevant to changing sea-turtle distributions (Duquesne & Fournier, 2025).
+- **Simplified adaptation:** type *A* represents one abstract adapted type. There is one mutation direction, no reverse mutation, no recombination and no standing variation in type *A* in the source population.
+- **Constant source population:** the source population is not reduced by immigration and can therefore provide immigrants indefinitely. This is an important simplification and may overestimate long-term replenishment.
+- **Illustrative parameter values:** the parameters are not fitted to field data and should not be interpreted as real demographic or genetic rates for any sea-turtle species.
+- **Generation time:** one time step represents one model generation, not one year. The 200 generations should therefore not be translated directly into a 200-year forecast.
+
+## Possible next step
+
+A relatively simple extension would be to distinguish between two migration routes by assigning each route a different probability of successful arrival. One route could represent a shorter or thermally less favourable corridor, while the other could represent a route with different environmental exposure or vessel-strike risk. This would connect the model more directly to the corridor and hotspot studies, but it would require additional parameters and is not included in the present version. For the current project, keeping immigration as one input rate allows us to focus on the demographic-versus-adaptive trade-off without making the model unnecessarily complex.
+
+## Conclusion
+
+Our model suggests that immigration can improve the persistence and demographic recovery of a local sea-turtle population exposed to warming-related stress. However, the highest immigration rate does not necessarily maximise the representation of the adapted type. Because all immigrants are assumed to be non-adapted, very high immigration can maintain a large local population while type *A* remains rare. The most interesting outcome is therefore the difference between demographic recovery and adaptation: a population can become large again without becoming dominated by the type that is better suited to the local environmental conditions. This is a theoretical result of the model's assumptions, not a direct prediction for wild sea turtles. Future models could include alternative migration routes, route-specific survival and more realistic temperature-dependent reproductive processes.
+
+# References
+
+Almpanidou, V., Markantonatou, V., & Mazaris, A. D. (2019). Thermal heterogeneity along the migration corridors of sea turtles: Implications for climate change ecology. *Journal of Experimental Marine Biology and Ecology, 520*, 151223. https://doi.org/10.1016/j.jembe.2019.151223
+
+Duquesne, E., & Fournier, D. (2025). Climate change redefines sea turtle hotspots: Vessel strike risks and gaps in protected areas. *Science Advances, 11*(26), eadw4495. https://doi.org/10.1126/sciadv.adw4495
+
+Fuentes, M. M. P. B., Santos, A. J. B., Abreu-Grobois, A., et al. (2024). Adaptation of sea turtles to climate warming: Will phenological responses be sufficient to counteract changes in reproductive output? *Global Change Biology, 30*(1), e16991. https://doi.org/10.1111/gcb.16991

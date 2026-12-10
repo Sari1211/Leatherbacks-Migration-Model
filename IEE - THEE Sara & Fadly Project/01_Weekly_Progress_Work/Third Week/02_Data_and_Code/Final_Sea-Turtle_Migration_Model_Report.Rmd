@@ -1,0 +1,1018 @@
+---
+title: "Evolutionary rescue with migration: a sea-turtle case study"
+author: "Fadly Muhammad & Sara Costanzo"
+date: "2026-11-30"
+output:
+  html_document:
+    toc: true
+    number_sections: true
+    code_folding: hide
+    theme: journal
+  pdf_document:
+    toc: true
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.align = "center")
+```
+
+# Abstract {.unnumbered}
+
+Rapid environmental change can push a population below replacement, so that it declines towards extinction unless heritable, better-adapted types spread fast enough to restore positive growth: evolutionary rescue. Immigration from other populations can influence this race in opposite ways. It adds individuals and therefore time and mutational opportunities, but immigrants that are not adapted to the local conditions can also prevent adaptation. Motivated by warming nesting beaches of sea turtles, we built a stochastic, discrete-generation model of a local population with two types: a non-adapted type *a*, whose expected offspring number is reduced by warming, and an adapted type *A*, which arises from *a* by mutation and has a constant reproductive advantage. Both types compete for the same habitat, and a constant source population supplies immigrants of type *a* only. Over 200 generations and 100 replicate simulations per setting, immigration increased the total population at every rate tested, but the probability that the population recovered and became dominated by type *A* followed a hump-shaped curve: 11% without immigration, 97–99% at 20–50 expected immigrants per generation, and 0% at 300 immigrants per generation. A stronger advantage of *A* widened, and harsher warming narrowed, the range of beneficial immigration rates. A deterministic balance argument derived from the model equations reproduces the simulated means and shows that high immigration prevents adaptation through crowding and dilution. Demographic recovery and adaptation can therefore be decoupled.
+
+**Keywords:** evolutionary rescue; immigration; gene flow; source–sink dynamics; density dependence; sea turtles; climate warming
+
+# Introduction
+
+## Evolutionary rescue in a changing environment
+
+When the environment changes abruptly, the mean absolute fitness of a population can fall below one, so that each generation is smaller than the last. Such a population goes extinct unless genotypes that perform better in the new environment increase in frequency quickly enough to restore positive growth. This process, evolutionary rescue, produces a characteristic U-shaped trajectory of population size: an initial decline followed by recovery as the adapted type spreads (Gomulkiewicz & Holt, 1995; Bell & Gonzalez, 2009; Orr & Unckless, 2014). Whether rescue occurs is a race between demographic decline and adaptation. Theory shows that it becomes less likely when the decline is fast, the population is small, the supply of beneficial mutations is low and the advantage of the adapted type is weak (Orr & Unckless, 2014; Carlson et al., 2014; Bell, 2017).
+
+## Immigration: demographic support or a brake on adaptation?
+
+Most populations are connected to others by movement of individuals, and immigration can act on evolutionary rescue in two opposite directions. On the one hand, immigrants add individuals. They can keep a population that would otherwise go extinct alive (the rescue effect; Brown & Kodric-Brown, 1977), maintain populations in habitats where local reproduction is below replacement (source–sink dynamics; Pulliam, 1988), and provide more individuals in which beneficial mutations can arise. On the other hand, immigrants that are not adapted to the local environment can impede local adaptation, a classic result of population genetics often called gene swamping (Lenormand, 2002). In "black-hole" sink habitats, where a population persists only because of immigration, the outcome depends on the immigration rate and on density dependence, because immigrants change local densities and hence the absolute fitness of all residents (Holt & Gomulkiewicz, 1997; Gomulkiewicz et al., 1999). Experiments with yeast metapopulations and theory for structured populations indicate that the probability of rescue can be highest at intermediate rates of dispersal (Bell & Gonzalez, 2011; Uecker et al., 2014; Tomasini & Peischl, 2020).
+
+## Sea turtles as a motivating case
+
+Sea turtles illustrate why these questions matter under climate warming. Nest temperature affects embryonic development, hatching success and, through temperature-dependent sex determination, hatchling sex ratios (Hawkes et al., 2009). Rookeries on the northern Great Barrier Reef have produced mostly female hatchlings for more than two decades (Jensen et al., 2018), and earlier nesting is not expected to compensate for projected warming at a substantial proportion of nesting sites (Fuentes et al., 2024). Warming also changes the thermal conditions along migration corridors (Almpanidou et al., 2019) and shifts the location of suitable habitat (Duquesne & Fournier, 2025). Nesting populations are connected by the movement of individuals between rookeries, although natal homing of females limits this exchange (Bowen & Karl, 2007). A warming nesting beach can therefore be viewed as a population whose reproductive output falls below replacement while it continues to receive some immigrants from cooler beaches that are not adapted to the new local conditions.
+
+## Research question
+
+We use this setting to ask a question that our model can answer directly:
+
+**How does immigration of non-adapted individuals from a constant source population affect the demographic recovery of a local population exposed to warming, and the establishment of an adapted type within it?**
+
+We address the question with a stochastic two-type model in which the net effect of warming is represented as a reduction in the expected number of offspring of non-adapted individuals. We compare outcomes across immigration rates, and test how they depend on the advantage of the adapted type and on the severity of warming. We expected low immigration to give too little demographic support, intermediate immigration to support both recovery and adaptation, and very high immigration to maintain a large population in which the adapted type remains rare.
+
+# Model and methods
+
+## Model overview
+
+The model follows the numbers of two types of turtles on one local, warmed nesting beach. Both types live on the local beach:
+
+- **Type *a* (non-adapted):** the original residents and all immigrants. Warming reduces their expected number of surviving offspring.
+- **Type *A* (adapted):** turtles with a constant reproductive advantage under the new conditions. *A* is an abstract type that arises from *a* by mutation; it does not represent a known mutation or a measured genetic variant in sea turtles.
+
+A second, cooler **source beach** with a constant number of type-*a* turtles supplies immigrants. The source beach is not simulated dynamically. Generations are discrete and non-overlapping: in each generation all residents are replaced by their offspring, and the next generation consists of these offspring plus the new immigrants. Figure 1 summarises the life cycle.
+
+```{r lifecycle, fig.width=7.2, fig.height=3.6, fig.cap="Figure 1. Life cycle of the model within one generation. Residents of both types reproduce on the local beach; the expected number of offspring depends on type, on warming (r, type a only) and on crowding (total population N relative to K). A fraction u of type-a offspring becomes type A. Type-a immigrants from the constant source beach (expected number m x N\\_source) are added after reproduction. Parents are replaced by the new generation."}
+par(mar = c(0, 0, 0, 0))
+plot(0, 0, type = "n", xlim = c(0, 10), ylim = c(0, 5), axes = FALSE, xlab = "", ylab = "")
+box_fun <- function(x0, y0, x1, y1, col, lab, cex = 0.8) {
+  rect(x0, y0, x1, y1, col = col, border = "grey30", lwd = 1.2)
+  text((x0 + x1) / 2, (y0 + y1) / 2, lab, cex = cex)
+}
+box_fun(0.1, 3.3, 2.0, 4.8, "#D6EAF0", "Source beach\n(cool, constant)\nN_source = 1000\nall type a")
+box_fun(2.6, 0.3, 9.9, 4.8, "#FBE7D3", "")
+text(6.25, 4.55, "Local warmed beach (carrying capacity K)", cex = 0.85, font = 2)
+box_fun(2.8, 2.4, 4.85, 3.9, "white", "1. Reproduction\nOffspring ~ Poisson\nmean depends on\ntype, r and N/K", cex = 0.66)
+box_fun(5.25, 2.4, 7.3, 3.9, "white", "2. Mutation\na offspring -> A\nBinomial(O_a, u)", cex = 0.66)
+box_fun(7.7, 2.4, 9.75, 3.9, "white", "3. Immigration\n+ type-a immigrants\nPoisson(m x N_source)", cex = 0.66)
+box_fun(5.25, 0.5, 7.3, 1.8, "white", "4. Census\nnext generation\n(parents replaced)", cex = 0.66)
+arrows(4.85, 3.15, 5.25, 3.15, length = 0.08, lwd = 1.5)
+arrows(7.3, 3.15, 7.7, 3.15, length = 0.08, lwd = 1.5)
+arrows(8.7, 2.4, 7.3, 1.3, length = 0.08, lwd = 1.5)
+arrows(5.25, 1.15, 3.8, 2.4, length = 0.08, lwd = 1.5, lty = 2)
+text(4.0, 1.35, "repeat for\n200 generations", cex = 0.62, font = 3)
+arrows(2.0, 3.6, 2.6, 3.6, length = 0.1, lwd = 2.5, col = "#1A7F8E")
+text(1.05, 3.05, "migration m", cex = 0.7, col = "#1A7F8E", font = 2)
+points(c(9.0, 9.45), c(1.0, 1.0), pch = 19, cex = 2.2, col = c("blue", "red"))
+text(c(9.0, 9.45), c(0.62, 0.62), c("a", "A"), cex = 0.7)
+```
+
+## Model equations
+
+Let $N_a$ and $N_A$ be the numbers of type-*a* and type-*A* turtles on the local beach, and $N = N_a + N_A$. The expected number of offspring per turtle is
+
+$$W_a(N) = \max\left\{0,\; 1 - r - (s - r)\,\frac{N}{K}\right\}, \qquad
+W_A(N) = \max\left\{0,\; 1 + s - r - (s - r)\,\frac{N}{K}\right\}.$$
+
+Here $r$ (`decay_rate`) is the proportional reduction, caused by warming, in the expected number of surviving offspring of a type-*a* turtle on a nearly empty beach. With $r = 0.1$, a type-*a* turtle leaves on average 0.9 offspring, i.e. 10% fewer than needed to replace itself. The parameter $s$ (`sel_coeff`) is the additional number of offspring per type-*A* turtle compared with a type-*a* turtle, and the term $(s - r)N/K$ describes crowding: the fuller the beach, the fewer offspring each turtle leaves. Two properties follow directly. First, $W_A - W_a = s$ at every density, so the advantage of *A* is constant. Second, $W_A(K) = 1$, so a beach occupied only by type *A* stabilises around $K$, and $W_A = 1 + (s - r)(1 - N/K)$ is a discrete logistic growth law. Type *a* always has $W_a < 1$ and therefore persists only through immigration. The model requires $s > r$; otherwise type *A* could not grow and the crowding term would have the wrong sign.
+
+One generation consists of the following random steps:
+
+$$O_a \sim \mathrm{Poisson}(N_a W_a), \quad O_A \sim \mathrm{Poisson}(N_A W_A), \quad M \sim \mathrm{Binomial}(O_a, u), \quad I \sim \mathrm{Poisson}(m\,N_{source}),$$
+
+$$N_a' = O_a - M + I, \qquad N_A' = O_A + M,$$
+
+where $O$ are offspring numbers, $M$ the number of new mutants, $I$ the number of immigrants and primes denote the next generation. Poisson-distributed offspring numbers introduce demographic stochasticity and, because the two types are counted separately, genetic drift in their relative frequencies.
+
+## Parameters and initial conditions
+
+| Symbol | Name in code | Value | Meaning |
+|:-----------------|:-----------------|:-----------------|:-----------------|
+| $N_a$, $N_A$ | `N_a`, `N_A` | variable | Numbers of type-*a* and type-*A* turtles on the local (warmed) beach |
+| $N_a(0)$, $N_A(0)$ | `N_init_a`, `N_init_A` | 100, 0 | Initial local population: 100 type *a*, no type *A* (no standing variation) |
+| $r$ | `decay_rate` | 0.1 | Reduction in expected offspring of type *a* caused by warming (10% below replacement on an empty beach) |
+| $s$ | `sel_coeff` | 0.2 | Additional offspring per type-*A* turtle relative to type *a*; must exceed $r$ |
+| $u$ | `mut_rate` | 0.001 | Probability that a type-*a* offspring is type *A* |
+| $m$ | `mig_rate` | 0–0.3 | Immigration rate: expected immigrants per generation $= m \times N_{source}$ |
+| $N_{source}$ | `N_source_a` | 1000 | Size of the cool source beach; constant, all type *a* |
+| $K$ | `carrying_capacity` | 1000 | Size at which a population of only type *A* stops growing; not a hard limit |
+| $T$ | `max_gen` | 200 | Number of generations simulated |
+| – | `n_replicates` | 100 | Replicate simulations per parameter setting |
+| – | `seed` | 20261126 | Random seed for reproducibility |
+
+: Table 1. Parameters, variables and initial conditions. All values are set once in the chunk `model-parameters`.
+
+## Assumptions
+
+The following assumptions are part of the code and determine how the results can be interpreted:
+
+- **Source population.** The source beach has a constant size of 1000 type-*a* turtles. It does not lose individuals when it sends immigrants, does not warm, does not adapt and receives no emigrants. Immigration is therefore one-way, and immigrants are never type *A*.
+- **Timing of immigration.** Immigrants arrive after reproduction and mutation. They join the breeding population of the next generation.
+- **Carrying capacity.** Density dependence acts on the expected number of offspring of both types through the total population size $N$. $K$ is not a ceiling: with many immigrants the total can exceed $K$.
+- **Mutation.** Mutation occurs only from *a* to *A*, at rate $u$ per type-*a* offspring; there is no back mutation and no standing variation.
+- **Inheritance.** Reproduction is clonal: offspring have the type of their parent unless they mutate. There are no sexes, no diploidy and no recombination.
+- **Environment.** Warming acts as a single, constant reduction $r$; there is no gradual change and no year-to-year variation.
+- **Generations.** Generations are discrete and non-overlapping; there is no age structure.
+
+## Changes from the previous version of the model
+
+The revised model differs from the version in our previous report in several respects (Table 2). The most important change concerns density dependence. In the previous version, only type *A* experienced density-dependent offspring production, type *a* did not, and a hard cap reduced the total population to $K$ by random thinning after reproduction and again after immigration. Because the thinning retained individuals in proportion to their frequencies, and type-*a* offspring were not limited by density, a large influx of type-*a* immigrants could displace type *A* partly as an artefact of the cap. In the revised model both types share the same crowding term and there is no hard cap. We revisit whether high immigration still prevents adaptation under this implementation in the Discussion.
+
+| Aspect | Previous version | Revised version |
+|:-----------------------|:-----------------------|:-----------------------|
+| Density dependence | Only type *A*; type *a* density-independent | Both types, through the shared term $(s-r)N/K$ |
+| Carrying capacity | Hard cap: binomial thinning to $K$ after reproduction and after immigration | No cap; $K$ is the equilibrium of a type-*A* population |
+| Negative expected offspring | Not handled explicitly | Prevented with `max(0, ...)` |
+| Mutation | Poisson$(O_a u)$, can exceed $O_a$ | Binomial$(O_a, u)$ |
+| Initial population | $N_a(0) = 0$ in the simulations (flat line at zero) | $N_a(0) = 100$, $N_A(0) = 0$ |
+| Generations | 1000 | 200 |
+| Migration rates | $10^{-5}$ to $1$ (first value mislabelled as 0) | 0, 0.001, 0.003, 0.01, 0.02, 0.05, 0.1, 0.3 |
+| Parameters, seed | Repeated in each chunk; no seed | One parameter chunk; fixed seed |
+| Outcome measures | Mean final numbers only | Recovery and adaptation criteria, time to adaptation |
+| Additional analyses | None | Heatmaps for $m \times s$ and $m \times r$ |
+| Shiny app | A different model (no migration) | Runs the same `simulate_pop()` function |
+
+: Table 2. Main differences between the previous and the revised model and analysis.
+
+## Implementation
+
+The model was implemented in R (`r R.version.string`). Figures with individual simulation outcomes use the package beeswarm (version `r packageVersion("beeswarm")`). The complete code used for all analyses is reproduced in Appendix A; Appendix B contains the code for the extra figures used in our presentation.
+
+### Model parameters
+
+```{r model-parameters, echo=TRUE}
+seed <- 20261126
+set.seed(seed)
+
+# Turtle populations (number of turtles)
+N_init_a          <- 100     # initial type-a turtles on the local beach
+N_init_A          <- 0       # initial type-A turtles on the local beach
+N_source_a        <- 1000    # size of the cool source beach (all type a)
+carrying_capacity <- 1000    # K
+
+# Rates per turtle per generation
+decay_rate <- 0.1     # r: reduction in offspring of type a due to warming
+sel_coeff  <- 0.2     # s: extra offspring of type A relative to type a
+mut_rate   <- 0.001   # u: probability that a type-a offspring is type A
+
+# Simulation settings
+max_gen      <- 200   # generations simulated
+n_replicates <- 100   # simulations per setting
+
+# Migration (expected immigrants = m x N_source_a)
+example_mig_rate <- 0.02
+migration_rates  <- c(0, 0.001, 0.003, 0.01, 0.02, 0.05, 0.1, 0.3)
+
+# Values compared in the heatmaps
+heat_migration <- c(0, 0.003, 0.01, 0.02, 0.05, 0.1, 0.3)
+heat_s         <- c(0.12, 0.15, 0.2, 0.3, 0.4)
+heat_r         <- c(0.02, 0.05, 0.1, 0.15)
+
+# Colours used in all figures
+col_a     <- "blue"        # type a (non-adapted)
+col_A     <- "red"         # type A (adapted)
+col_total <- "darkgreen"   # total population
+```
+
+### Function 1: one generation
+
+```{r simulate-one-gen, echo=TRUE}
+simulate_one_gen <- function(N_a, N_A, decay_rate, sel_coeff, mut_rate,
+                             mig_rate, N_source_a, carrying_capacity = 1000) {
+  # Step 1: offspring of each type (warming and crowding reduce the mean)
+  offsp_a <- rpois(1, N_a * max(0, 1 - decay_rate -
+                     (sel_coeff - decay_rate) * (N_a + N_A) / carrying_capacity))
+  offsp_A <- rpois(1, N_A * max(0, 1 + sel_coeff - decay_rate -
+                     (sel_coeff - decay_rate) * (N_a + N_A) / carrying_capacity))
+
+  # Step 2: mutation of type-a offspring into type A
+  mut_a_to_A <- rbinom(1, offsp_a, mut_rate)
+
+  # Step 3: immigrants from the source beach (all type a)
+  mig_a <- rpois(1, N_source_a * mig_rate)
+
+  # Step 4: next generation (parents are replaced)
+  N_a_new <- offsp_a - mut_a_to_A + mig_a
+  N_A_new <- offsp_A + mut_a_to_A
+  return(c(N_a = N_a_new, N_A = N_A_new))
+}
+```
+
+As a quick check, one generation starting from 100 type-*a* turtles (here with $u = 0.01$ and $m = 0.05$, values chosen only for this test) gives:
+
+```{r quick-check, echo=TRUE}
+simulate_one_gen(N_a = 100, N_A = 0, decay_rate = 0.1, sel_coeff = 0.2,
+                 mut_rate = 0.01, mig_rate = 0.05, N_source_a = 1000,
+                 carrying_capacity = 1000)
+```
+
+### Function 2: a population trajectory
+
+```{r simulate-pop, echo=TRUE}
+simulate_pop <- function(N_init_a, N_init_A, decay_rate, sel_coeff,
+                         mut_rate, mig_rate, N_source_a, t_max,
+                         carrying_capacity = 1000) {
+  pop_vector <- c(N_init_a, N_init_A)   # generation 0
+  pop_new    <- c(N_init_a, N_init_A)
+  for (i in seq_len(t_max)) {
+    pop_new <- simulate_one_gen(pop_new[1], pop_new[2], decay_rate, sel_coeff,
+                                mut_rate, mig_rate, N_source_a, carrying_capacity)
+    pop_vector <- rbind(pop_vector, pop_new)   # store every generation
+  }
+  rownames(pop_vector) <- 0:(nrow(pop_vector) - 1)
+  colnames(pop_vector) <- c("a", "A")
+  return(pop_vector)   # (t_max + 1) x 2 matrix: rows = generations
+}
+```
+
+## Simulation experiments and outcome measures
+
+We performed four simulation experiments, all with the parameter values in Table 1 unless stated otherwise:
+
+1.  **Example trajectory:** one simulation with $m = 0.02$ (20 expected immigrants per generation) to illustrate the dynamics (Figure 2).
+2.  **Effect of migration:** 100 simulations for each of eight migration rates, $m \in \{0, 0.001, 0.003, 0.01, 0.02, 0.05, 0.1, 0.3\}$ (Table 3, Figure 3).
+3.  **Migration × selection and migration × warming:** 100 simulations for each combination of seven migration rates (0 to 0.3) with five values of $s$ (Figure 4) and with four values of $r$ (Figure 5).
+4.  **Time until adaptation:** the first generation in which type *A* makes up at least 50% of the population, for the eight migration rates of experiment 2 (Table 4, Figure 6).
+
+We used two outcome measures. A simulation counts as **recovered and mostly A** if, at generation 200, the total population is at least as large as at the start (100 turtles) and at least half of it is type *A*. We use this as our operational definition of successful evolutionary rescue. A simulation counts as **adapted** at the first generation in which type *A* makes up at least 50% of the turtles, regardless of population size. The share of the 100 replicates that meet a criterion estimates its probability; with 100 replicates, the binomial standard error of such a percentage is at most 5 percentage points.
+
+## Interactive exploration
+
+The R Markdown source contains a Shiny application (chunk `shiny-app`) with sliders for $r$, $m$, $s$, $u$, $N_{source}$, $K$, the initial population size, the number of generations and the number of replicates. It calls the same `simulate_pop()` function and therefore runs exactly the model described here. Shiny applications cannot be shown in a static document, so the chunk is not evaluated when the report is knitted; it can be run interactively in RStudio after the model chunks have been executed. No results in this report come from the app.
+
+# Results
+
+## Example trajectory
+
+```{r plot1-trajectory, fig.width=7.5, fig.height=4.3, fig.cap="Figure 2. One simulated trajectory of the local population with m = 0.02 (20 expected immigrants per generation). Dark green: total population; blue: type a (non-adapted); red: type A (adapted); dashed line: carrying capacity K."}
+set.seed(seed)
+output <- simulate_pop(N_init_a = N_init_a, N_init_A = N_init_A,
+                       decay_rate = decay_rate, sel_coeff = sel_coeff,
+                       mut_rate = mut_rate, mig_rate = example_mig_rate,
+                       N_source_a = N_source_a, t_max = max_gen,
+                       carrying_capacity = carrying_capacity)
+x_range <- 0:(nrow(output) - 1)
+par(mar = c(5, 4.5, 2, 12), xpd = NA)
+plot(x_range, rowSums(output), type = "l", col = col_total, lwd = 2, las = 1,
+     ylim = c(0, max(rowSums(output))), xlab = "Time (generations)",
+     ylab = "Population size (number of turtles)")
+lines(x_range, output[, "a"], col = col_a, lwd = 2)
+lines(x_range, output[, "A"], col = col_A, lwd = 2)
+segments(0, carrying_capacity, max_gen, carrying_capacity, lty = 2, col = "grey40", xpd = FALSE)
+legend(x = par("usr")[2] + xinch(0.05), y = par("usr")[4], xjust = 0, yjust = 1,
+       cex = 0.85, seg.len = 1.5,
+       legend = c("Total population", "a (non-adapted)", "A (adapted)", "Carrying capacity K"),
+       col = c(col_total, col_a, col_A, "grey40"), lty = c(1, 1, 1, 2), lwd = 2,
+       bty = "n", xpd = NA)
+par(mar = c(5, 4, 4, 2), xpd = FALSE)
+
+# values used in the text
+fin1 <- output[nrow(output), ]
+cross_gen <- which(output[, "A"] > output[, "a"])[1] - 1
+```
+
+Figure 2 shows a single simulation with 20 expected immigrants per generation. During the first generations the number of type-*a* turtles increased from 100 to between about 150 and 200, because immigrants replaced the turtles lost to reduced reproduction. Type *A* then arose by mutation, became more numerous than type *a* for the first time in generation `r cross_gen`, and the total population approached the carrying capacity. From about generation 100 onwards the population fluctuated around $K$, with most turtles of type *A* and a smaller number of type *a* maintained by immigration. At generation 200 the population consisted of `r fin1["A"]` type-*A* and `r fin1["a"]` type-*a* turtles.
+
+## Effect of migration
+
+```{r migration-sweep}
+adapted_A       <- numeric(length(migration_rates))
+mean_a          <- numeric(length(migration_rates))
+population_size <- numeric(length(migration_rates))
+adapt_success   <- numeric(length(migration_rates))
+all_results     <- vector("list", length(migration_rates))
+
+for (j in seq_along(migration_rates)) {
+  results <- matrix(NA_real_, nrow = n_replicates, ncol = 3)
+  for (rep in seq_len(n_replicates)) {
+    sim <- simulate_pop(N_init_a = N_init_a, N_init_A = N_init_A,
+                        decay_rate = decay_rate, sel_coeff = sel_coeff,
+                        mut_rate = mut_rate, mig_rate = migration_rates[j],
+                        N_source_a = N_source_a, t_max = max_gen,
+                        carrying_capacity = carrying_capacity)
+    results[rep, 1] <- sim[nrow(sim), "A"]
+    results[rep, 2] <- sim[nrow(sim), "a"]
+    results[rep, 3] <- sum(sim[nrow(sim), ])
+  }
+  all_results[[j]]   <- results
+  adapted_A[j]       <- mean(results[, 1])
+  mean_a[j]          <- mean(results[, 2])
+  population_size[j] <- mean(results[, 3])
+  adapt_success[j]   <- mean(results[, 3] >= N_init_a + N_init_A &
+                             results[, 1] / results[, 3] >= 0.5)
+}
+
+summary_migration <- data.frame(
+  "Migration rate m"                    = migration_rates,
+  "Expected immigrants per generation"  = N_source_a * migration_rates,
+  "Mean final A"                        = round(adapted_A, 1),
+  "Mean final a"                        = round(mean_a, 1),
+  "Mean final total"                    = round(population_size, 1),
+  "Recovered and mostly A (%)"          = round(100 * adapt_success),
+  check.names = FALSE)
+
+# helpers for the text
+P  <- function(j) round(100 * adapt_success[j])
+n0_extinct <- sum(all_results[[1]][, 3] == 0)
+```
+
+```{r table-migration}
+knitr::kable(summary_migration, align = "rrrrrr",
+             caption = "Table 3. Mean numbers of turtles at generation 200 and percentage of simulations that recovered and were mostly type A, for each migration rate (100 simulations each).")
+```
+
+Immigration increased the mean total population at generation 200 at every rate tested, from `r summary_migration[1, 5]` turtles without immigration to `r summary_migration[8, 5]` turtles at $m = 0.3$ (Table 3, Figure 3). The outcome for adaptation was different. Without immigration only `r P(1)`% of simulations recovered and were mostly type *A*; in `r n0_extinct` of 100 simulations the population was extinct at generation 200. The outcome was therefore bimodal: the mean of `r summary_migration[1, 5]` turtles averages extinct populations and a few fully rescued populations near $K$ (Figure 3). The percentage of recovered and mostly-*A* simulations increased to `r P(4)`% at $m = 0.01$, `r P(5)`% at $m = 0.02$ and `r P(6)`% at $m = 0.05$, and then decreased to `r P(7)`% at $m = 0.1$ and `r P(8)`% at $m = 0.3$. The mean number of type-*A* turtles was highest at $m = 0.02$ (`r summary_migration[5, 3]` turtles). At $m = 0.1$, types *a* and *A* were about equally common, and at $m = 0.3$ the population of `r summary_migration[8, 5]` turtles consisted almost entirely of type *a*, with on average `r summary_migration[8, 3]` type-*A* turtles.
+
+```{r plot2-migration, fig.width=7.6, fig.height=5, fig.cap="Figure 3. Effect of the migration rate on the numbers of turtles at generation 200. Each dot is one of 100 simulations per migration rate; lines connect the means. Red: type A; blue: type a; dark green: total population. Axis labels give m and, in brackets, the expected number of immigrants per generation. The x-axis is not to scale."}
+par(mar = c(6, 4.5, 2, 12), xpd = NA)
+matplot(seq_along(migration_rates), cbind(adapted_A, mean_a, population_size),
+        type = "n", xaxt = "n", xlim = c(0.5, length(migration_rates) + 0.5),
+        ylim = c(0, 1600), yaxt = "n", las = 1,
+        xlab = "", ylab = paste("Number of turtles at generation", max_gen))
+axis(2, at = seq(0, 1600, 200), las = 1)
+swarm_colors <- c(col_A, col_a, col_total)
+for (k in 1:3) {
+  beeswarm::beeswarm(lapply(all_results, function(x) x[, k]),
+                     at = seq_along(migration_rates), add = TRUE, pch = 16,
+                     cex = 0.45, col = adjustcolor(swarm_colors[k], alpha.f = 0.25),
+                     corral = "wrap", corralWidth = 0.6, xpd = FALSE)
+}
+matlines(seq_along(migration_rates), cbind(adapted_A, mean_a, population_size),
+         type = "b", pch = c(19, 17, 15), col = swarm_colors, lty = 1, lwd = 2)
+axis(1, at = seq_along(migration_rates), labels = FALSE)
+mtext(paste0(migration_rates, "\n(", N_source_a * migration_rates, ")"),
+      side = 1, line = 1.8, at = seq_along(migration_rates), cex = 0.72)
+mtext("Migration rate m (expected immigrants per generation)", side = 1, line = 4.2)
+legend(x = par("usr")[2] + xinch(0.05), y = par("usr")[4], xjust = 0, yjust = 1,
+       legend = c("Adapted (A)", "Non-adapted (a)", "Total (a + A)"),
+       col = swarm_colors, pch = c(19, 17, 15), lty = 1, lwd = 2, bty = "n",
+       xpd = NA, cex = 0.9)
+par(mar = c(5, 4, 4, 2), xpd = FALSE)
+```
+
+## Interaction of migration with selection and warming
+
+```{r heatmap-functions}
+share_recovered <- function(mig_rate, sel_coeff, decay_rate) {
+  success <- numeric(n_replicates)
+  for (rep in seq_len(n_replicates)) {
+    sim <- simulate_pop(N_init_a = N_init_a, N_init_A = N_init_A,
+                        decay_rate = decay_rate, sel_coeff = sel_coeff,
+                        mut_rate = mut_rate, mig_rate = mig_rate,
+                        N_source_a = N_source_a, t_max = max_gen,
+                        carrying_capacity = carrying_capacity)
+    final <- sim[nrow(sim), ]
+    success[rep] <- sum(final) >= N_init_a + N_init_A && final["A"] / sum(final) >= 0.5
+  }
+  return(mean(success))
+}
+
+plot_heatmap <- function(z, x_values, y_values, ylab) {
+  pal <- colorRampPalette(c("white", col_A))(50)
+  layout(matrix(1:2, nrow = 1), widths = c(5, 1))
+  par(mar = c(6, 6, 1.5, 1))
+  image(x = seq_along(x_values), y = seq_along(y_values), z = z, col = pal,
+        zlim = c(0, 1), xaxt = "n", yaxt = "n",
+        xlab = "Migration rate m (expected immigrants per generation)", ylab = ylab)
+  axis(1, at = seq_along(x_values), labels = paste0(x_values, "\n(", N_source_a * x_values, ")"),
+       padj = 0.5, cex.axis = 0.8)
+  axis(2, at = seq_along(y_values), labels = y_values, las = 1)
+  box()
+  for (i in seq_along(x_values)) for (j in seq_along(y_values))
+    text(i, j, paste0(round(100 * z[i, j]), "%"),
+         col = ifelse(z[i, j] > 0.6, "white", "black"))
+  par(mar = c(6, 1, 1.5, 5))
+  image(x = c(0, 1), y = seq(0, 100, length.out = 51),
+        z = matrix(seq(0, 1, length.out = 50), nrow = 1),
+        col = pal, xaxt = "n", yaxt = "n", xlab = "", ylab = "")
+  axis(4, at = seq(0, 100, 25), labels = paste0(seq(0, 100, 25), "%"), las = 1)
+  mtext("Simulations (%)", side = 4, line = 3.2)
+  box()
+  layout(1)
+  par(mar = c(5, 4, 4, 2))
+}
+H <- function(z, i, j) round(100 * z[i, j])
+```
+
+```{r heatmap-selection, fig.width=7.6, fig.height=4.6, fig.cap="Figure 4. Percentage of simulations (100 per cell) that recovered and were mostly type A at generation 200, for combinations of migration rate m (x-axis) and selective advantage s (y-axis), with r = 0.1. White = 0%, red = 100% of simulations."}
+heat_sel <- matrix(NA_real_, nrow = length(heat_migration), ncol = length(heat_s))
+for (i in seq_along(heat_migration)) for (j in seq_along(heat_s))
+  heat_sel[i, j] <- share_recovered(heat_migration[i], heat_s[j], decay_rate)
+plot_heatmap(heat_sel, heat_migration, heat_s,
+             ylab = "Selective advantage s (extra offspring per turtle)")
+```
+
+For every value of the selective advantage $s$, rescue was most frequent at intermediate migration rates (Figure 4). Without immigration, rescue remained rare for all values of $s$ (`r min(round(100*heat_sel[1, ]))`–`r max(round(100*heat_sel[1, ]))`%). With small advantages ($s = 0.12$ and $s = 0.15$, i.e. type *A* only 2% and 5% above replacement when rare) rescue never exceeded `r max(round(100*heat_sel[, 1:2]))`%. At $m = 0.1$ (100 immigrants per generation), the outcome depended strongly on $s$: the percentage of simulations that recovered and were mostly *A* was `r H(heat_sel, 6, 1)`% for $s = 0.12$, `r H(heat_sel, 6, 2)`% for $s = 0.15$, `r H(heat_sel, 6, 3)`% for $s = 0.2$, and `r H(heat_sel, 6, 4)`% and `r H(heat_sel, 6, 5)`% for $s = 0.3$ and $0.4$. At $m = 0.3$ (300 immigrants per generation), `r if (max(heat_sel[7, ]) == 0) "no simulation" else paste0("at most ", max(round(100*heat_sel[7, ])), "% of simulations")` recovered and became mostly *A*, whatever the value of $s$. A stronger advantage therefore extended the range of migration rates at which adaptation succeeded, but did not prevent failure at very high immigration.
+
+```{r heatmap-warming, fig.width=7.6, fig.height=4.6, fig.cap="Figure 5. Percentage of simulations (100 per cell) that recovered and were mostly type A at generation 200, for combinations of migration rate m (x-axis) and warming-related decline rate r (y-axis), with s = 0.2. White = 0%, red = 100% of simulations."}
+heat_warm <- matrix(NA_real_, nrow = length(heat_migration), ncol = length(heat_r))
+for (i in seq_along(heat_migration)) for (j in seq_along(heat_r))
+  heat_warm[i, j] <- share_recovered(heat_migration[i], sel_coeff, heat_r[j])
+plot_heatmap(heat_warm, heat_migration, heat_r,
+             ylab = "Decline rate r (fewer offspring per turtle)")
+```
+
+Harsher warming generally reduced the frequency of rescue (Figure 5). Without immigration, `r H(heat_warm, 1, 1)`% of simulations were rescued at $r = 0.02$ but only `r H(heat_warm, 1, 4)`% at $r = 0.15$. Immigration had its largest effect when warming was severe: at $r = 0.15$, the percentage increased from `r H(heat_warm, 1, 4)`% without immigration to `r H(heat_warm, 5, 4)`% at $m = 0.05$. At $m = 0.1$, all values of $r$ gave intermediate percentages (`r min(round(100*heat_warm[6, ]))`–`r max(round(100*heat_warm[6, ]))`%), and at $m = 0.3$ `r if (max(heat_warm[7, ]) == 0) "no simulation was" else paste0("at most ", max(round(100*heat_warm[7, ])), "% of simulations were")` rescued for any value of $r$.
+
+## Time until adaptation
+
+```{r adaptation-time}
+mean_time     <- numeric(length(migration_rates))
+share_adapted <- numeric(length(migration_rates))
+all_times     <- vector("list", length(migration_rates))
+for (j in seq_along(migration_rates)) {
+  adapt_time <- rep(NA_real_, n_replicates)
+  for (rep in seq_len(n_replicates)) {
+    sim <- simulate_pop(N_init_a = N_init_a, N_init_A = N_init_A,
+                        decay_rate = decay_rate, sel_coeff = sel_coeff,
+                        mut_rate = mut_rate, mig_rate = migration_rates[j],
+                        N_source_a = N_source_a, t_max = max_gen,
+                        carrying_capacity = carrying_capacity)
+    freq_A <- sim[, "A"] / rowSums(sim)          # NaN if no turtles are left
+    first_row <- which(freq_A >= 0.5)[1]         # NA if it never happens
+    adapt_time[rep] <- first_row - 1             # row 1 = generation 0
+  }
+  share_adapted[j] <- mean(!is.na(adapt_time))
+  all_times[[j]]   <- adapt_time
+  mean_time[j]     <- if (any(!is.na(adapt_time))) mean(adapt_time, na.rm = TRUE) else NA
+}
+time_table <- data.frame(
+  "Migration rate m"                   = migration_rates,
+  "Expected immigrants per generation" = N_source_a * migration_rates,
+  "Mean generation of adaptation"      = round(mean_time, 1),
+  "Simulations that adapted (%)"       = round(100 * share_adapted),
+  check.names = FALSE)
+TA <- function(j) round(100 * share_adapted[j])
+TM <- function(j) round(mean_time[j], 1)
+```
+
+```{r table-time}
+knitr::kable(time_table, align = "rrrr",
+             caption = "Table 4. Time until type A first makes up at least half of the turtles (mean over the simulations in which this happened) and percentage of simulations in which it happened within 200 generations. NA: it never happened.")
+```
+
+```{r plot5-time, fig.width=8, fig.height=4.2, fig.cap="Figure 6. Time until type A makes up at least half of the turtles. Left: generation at which this first happened in each simulation (dots) and the mean over these simulations (line). Right: percentage of the 100 simulations in which it happened within 200 generations. Axis labels give m and, in brackets, the expected number of immigrants per generation."}
+par(mfrow = c(1, 2), mar = c(6.5, 5, 2, 1))
+lab_m <- paste0(migration_rates, "\n(", N_source_a * migration_rates, ")")
+plot(seq_along(migration_rates), mean_time, type = "n", xaxt = "n",
+     ylim = c(0, max_gen), las = 1, xlab = "", ylab = "Time (generations)")
+axis(1, at = seq_along(migration_rates), labels = FALSE)
+mtext(lab_m, side = 1, line = 1.8, at = seq_along(migration_rates), cex = 0.6)
+mtext("Migration rate m (immigrants)", side = 1, line = 4.5, cex = 0.9)
+for (j in seq_along(migration_rates)) {
+  times_j <- all_times[[j]][!is.na(all_times[[j]])]
+  if (length(times_j) > 0)
+    beeswarm::beeswarm(times_j, at = j, add = TRUE, pch = 16, cex = 0.45,
+                       col = adjustcolor(col_A, alpha.f = 0.25),
+                       corral = "wrap", corralWidth = 0.6)
+}
+lines(seq_along(migration_rates), mean_time, type = "b", pch = 19, col = col_A, lwd = 2)
+plot(seq_along(migration_rates), 100 * share_adapted, type = "b", pch = 19,
+     col = col_A, lwd = 2, xaxt = "n", ylim = c(0, 100), las = 1, xlab = "",
+     ylab = "Simulations in which A reaches 50% (%)")
+axis(1, at = seq_along(migration_rates), labels = FALSE)
+mtext(lab_m, side = 1, line = 1.8, at = seq_along(migration_rates), cex = 0.6)
+mtext("Migration rate m (immigrants)", side = 1, line = 4.5, cex = 0.9)
+par(mfrow = c(1, 1), mar = c(5, 4, 4, 2))
+```
+
+The percentage of simulations in which type *A* reached 50% within 200 generations followed the same hump-shaped pattern as recovery (Table 4, Figure 6): `r TA(1)`% without immigration, `r TA(6)`% at $m = 0.05$, `r TA(7)`% at $m = 0.1$ and `r TA(8)`% at $m = 0.3$. Between 1 and 50 expected immigrants per generation, type *A* reached 50% after `r min(TM(2:6))`–`r max(TM(2:6))` generations on average. Adaptation was slowest at $m = 0.1$ (`r TM(7)` generations). Without immigration, the mean time was short (`r TM(1)` generations), but more simulations reached 50% type *A* at some point (`r TA(1)`%) than were recovered and mostly *A* at generation 200 (`r P(1)`%, Table 3).
+
+# Discussion
+
+## Immigration supports recovery, but adaptation peaks at intermediate rates
+
+Our results show that immigration of non-adapted individuals has two distinct effects on a population exposed to warming. Demographically, more immigration always meant more turtles: the mean total population at generation 200 increased monotonically with the migration rate (Table 3). Evolutionarily, the effect was hump-shaped: the probability that the population recovered and became dominated by the adapted type rose from `r P(1)`% without immigration to `r P(6)`% at 50 immigrants per generation and fell to `r P(8)`% at 300 immigrants per generation (Table 3, Figure 3). Demographic recovery and adaptation are therefore not the same outcome, and a large population is not necessarily an adapted one. At high immigration, the local beach behaved as a sink maintained by its source: a case of demographic rescue (Brown & Kodric-Brown, 1977; Pulliam, 1988) without evolutionary rescue.
+
+## Why immigration helps at low rates and hinders at high rates
+
+Immigrants in our model never carry type *A*, yet low immigration strongly increased the probability of rescue. Two mechanisms are responsible. First, immigrants prevent the population from going extinct, so the race between decline and adaptation lasts longer. Second, type *A* arises by mutation in offspring of type-*a* turtles; by keeping more type-*a* turtles on the beach, immigration increases the number of births in which a mutation can occur. Immigration therefore increases the supply of new adaptive variants indirectly, not by importing them.
+
+High immigration hinders adaptation through crowding and dilution. Both types share the beach, so immigrants raise the total population and reduce the expected offspring of all turtles, including type *A*. When the total exceeds $K$, $W_A < 1$ and type *A* cannot grow. To test whether this result reflects the biology encoded in the expected-offspring equations rather than the way carrying capacity is implemented (a concern about the hard cap in our previous model version), we derived a deterministic balance from the equations in Section 2.2, ignoring mutation and randomness. Once type *A* is established, the population settles where $W_A = 1$, i.e. at $N \approx K$. There, a type-*a* turtle leaves $W_a(K) = 1 - s$ offspring, so $s \times N_a$ type-*a* turtles are lost per generation. Balancing this loss with $I = m N_{source}$ immigrants gives
+
+$$N_a^* = \frac{I}{s}, \qquad N_A^* = K - \frac{I}{s}, \qquad \text{share of } A = 1 - \frac{I}{sK}.$$
+
+This balance exists only if $I < sK$. For $I > sK$, type-*a* turtles alone push the population above $K$, where $W_A < 1$ and type *A* cannot invade; the equilibrium size is then given by $(r + (s - r)N/K)N = I$.
+
+```{r analytical-check}
+I_vals <- N_source_a * migration_rates
+a_only_eq <- function(I) {
+  A2 <- (sel_coeff - decay_rate) / carrying_capacity
+  (-decay_rate + sqrt(decay_rate^2 + 4 * A2 * I)) / (2 * A2)
+}
+coexist <- I_vals < sel_coeff * carrying_capacity
+pred_a <- ifelse(coexist, I_vals / sel_coeff, a_only_eq(I_vals))
+pred_A <- ifelse(coexist, carrying_capacity - I_vals / sel_coeff, 0)
+check_tab <- data.frame(
+  "m" = migration_rates, "Immigrants I" = I_vals,
+  "Predicted a" = round(pred_a), "Simulated mean a" = round(mean_a, 1),
+  "Predicted A" = round(pred_A), "Simulated mean A" = round(adapted_A, 1),
+  check.names = FALSE)[-1, ]
+knitr::kable(check_tab, row.names = FALSE, align = "rrrrrr",
+             caption = "Table 5. Deterministic balance predictions derived from the model equations compared with the simulated means at generation 200 (Table 3). Predictions for A assume that type A has become established; for I > sK (here m = 0.3) type A cannot invade and the prediction is the equilibrium of type a alone.")
+```
+
+The predictions closely match the simulated numbers of type-*a* turtles (Table 5). Simulated means of type *A* are lower than predicted at low migration rates because, in some simulations, type *A* had not yet established by generation 200. The balance also explains the thresholds visible in our figures. Type *A* is the majority only if $I < sK/2$, which equals `r sel_coeff * carrying_capacity / 2` immigrants per generation with the default values. At $m = 0.1$ the expected share of type *A* is therefore exactly 50%, so whether a simulation meets the "mostly A" criterion depends on random fluctuations; this explains the intermediate value of `r P(7)`% (Table 3), while `r TA(7)`% of these simulations did reach 50% at some point (Table 4). In Figure 4, the threshold $sK/2$ equals 60 and 75 immigrants for $s = 0.12$ and $0.15$, 100 for $s = 0.2$ and 150 and 200 for $s = 0.3$ and $0.4$, which matches the 0%, intermediate and 100% outcomes in the column $m = 0.1$. Because the threshold does not depend on $r$, all rows of Figure 5 have intermediate values at $m = 0.1$. Since the revised model has no hard cap and treats both types symmetrically, the decline of type *A* at high immigration is a consequence of density-dependent competition with immigrants, not of the implementation of the carrying capacity.
+
+## Comparison with evolutionary rescue theory
+
+```{r branching-check}
+lam <- 1 + sel_coeff - decay_rate            # expected offspring of a rare A
+q <- 0.5; for (i in 1:1000) q <- 1 - exp(-lam * q)   # establishment probability
+N_det <- N_init_a; mut_exp <- 0
+for (t in seq_len(max_gen)) {
+  off <- N_det * max(0, 1 - decay_rate - (sel_coeff - decay_rate) * N_det / carrying_capacity)
+  mut_exp <- mut_exp + off * mut_rate
+  N_det <- off
+}
+p_rescue <- 1 - exp(-mut_exp * q)
+```
+
+Without immigration, our model behaves like the single-population scenario of Orr and Unckless (2014), in which rescue depends on new mutations arising during the decline. A rough approximation from branching-process theory reproduces our result. A single new type-*A* turtle on a nearly empty beach has on average $1 + s - r = `r lam`$ offspring and escapes early stochastic loss with probability `r round(q, 2)`. In the deterministic decline of 100 type-*a* turtles, about `r round(mut_exp, 2)` type-*A* mutants are expected to arise before the population disappears. The resulting probability of rescue, $1 - \exp(-`r round(mut_exp, 2)` \times `r round(q, 2)`) \approx `r round(100 * p_rescue)`\%$, is close to the simulated `r P(1)`%. Rescue without immigration is therefore limited by the small number of mutations that occur before extinction. Consistent with theory, faster decline (larger $r$) and a weaker advantage (smaller $s$) reduced rescue (Figures 4 and 5; Orr & Unckless, 2014; Carlson et al., 2014).
+
+The hump-shaped effect of migration agrees with experiments in which intermediate dispersal favoured adaptation and rescue in yeast metapopulations (Bell & Gonzalez, 2011), and with theoretical work showing that gene flow can facilitate rescue under some conditions but hinder it under others (Uecker et al., 2014; Tomasini & Peischl, 2020). Our model is closest to studies of adaptation in black-hole sinks with density dependence, where immigration affects adaptation through its effect on local densities (Holt & Gomulkiewicz, 1997; Gomulkiewicz et al., 1999). Our model differs from most of this work in that immigrants never bring the adaptive type and reproduction is clonal. The negative effect of migration therefore arises only through crowding and dilution; gene swamping through interbreeding, which is central in sexual populations (Lenormand, 2002), cannot occur. In sexual populations we would expect harmful effects of immigration to begin at lower rates.
+
+Migration increased the probability of adaptation but did not make it faster: between 1 and 50 immigrants per generation, type *A* needed `r min(TM(2:6))`–`r max(TM(2:6))` generations on average to reach 50%, and longer at $m = 0.1$ (Table 4). The short mean time without immigration reflects that type *A* can reach 50% of a very small, declining population. Because more simulations reached 50% type *A* (`r TA(1)`%) than were recovered at generation 200 (`r P(1)`%), some of these early events did not lead to lasting rescue.
+
+## Relevance for sea turtles
+
+Our model was motivated by the effects of warming on sea-turtle reproduction (Hawkes et al., 2009; Fuentes et al., 2024), but it represents these effects only as a single reduction $r$ in expected offspring. Temperature-dependent sex determination, which is probably the most important effect of warming on sea turtles (Jensen et al., 2018), is not included because our model has no sexes; adding two sexes with temperature-dependent sex ratios would have required a sexual, diploid model and was beyond the scope of this project. Such a model could change our conclusions: immigrants from cooler beaches might bring males and thus provide a demographic benefit that our model cannot capture, while interbreeding would add gene swamping. Natal homing keeps female-mediated exchange between rookeries low (Bowen & Karl, 2007), so many real nesting populations may lie on the low-immigration side of the hump, where our model predicts that more connectivity increases the chance of rescue. Shifts in suitable habitat and migration corridors (Almpanidou et al., 2019; Duquesne & Fournier, 2025) could change immigration rates in either direction. Finally, sea turtles take decades to mature, so 200 generations correspond to thousands of years. The time scale of our results should therefore be read in generations, and rescue through new mutations alone is unlikely to keep pace with current warming in such long-lived species.
+
+## Limitations
+
+Several simplifications limit the interpretation of our results. Reproduction is clonal, so there is no recombination, dominance or gene swamping through mating. There is no standing genetic variation, no back mutation and no environmental variation, and warming acts as a single constant step. The source population never changes and receives no emigrants. The strength of density dependence, $(s - r)$, is linked to $s$ and $r$: this choice ensures that a population of type *A* stabilises at $K$, but it means that changing $s$ or $r$ in Figures 4 and 5 also changes the strength of crowding. Our recovery criterion uses the initial population size (100 turtles) as a threshold, which is low compared with $K$, and the 50% criterion for adaptation is sensitive to random fluctuations when the expected share of type *A* is close to 50%. With 100 replicates per setting, percentages have a standard error of up to 5 percentage points, so small differences (for example 97% and 99%) should not be interpreted.
+
+## Future work
+
+Future versions of the model could (i) represent type *A* as an allele in a sexual, diploid population, to study gene swamping and dominance; (ii) allow the source population to contain some type-*A* individuals, to compare genetic and evolutionary rescue; (iii) let $r$ increase gradually and vary between generations; (iv) include two sexes with temperature-dependent sex ratios, age structure and natal homing; (v) separate the strength of density dependence from $s$ and $r$; and (vi) vary $u$, $K$ and the size of the source population, which were fixed in this study.
+
+# Conclusion
+
+In our model, immigration of non-adapted individuals always increased the size of a population exposed to warming, but it promoted adaptation only at intermediate rates. Low immigration kept the population alive and increased the number of births in which adaptive mutations could arise. High immigration crowded and diluted the local population; above $sK$ immigrants per generation the adapted type could not spread. A stronger advantage of the adapted type widened, and harsher warming narrowed, the range of beneficial immigration rates. Demographic recovery and evolutionary rescue can therefore be decoupled, which matters for the conservation of populations connected by migration under climate change.
+
+# Author contributions {.unnumbered}
+
+**Fadly Muhammad**\
+Code: model parameters, one-generation function (reproduction with density dependence, mutation, immigration), migration analysis,\
+Report: Abstract, Introduction, Discussion, AI prompts
+
+**Sara Costanzo**\
+Code: population trajectory function, heatmaps (selection × migration, warming × migration), time-to-adaptation analysis plotting of the model and analyses, Shiny app\
+Report: Model and Methods, Results, Conclusion, References
+
+# Code availability {.unnumbered}
+
+All code, including the Shiny application, is contained in the R Markdown file of this report. Appendix B contains the code for the additional figures used in our presentation. Knitting the file with the fixed seed reproduces all figures and tables.
+
+# References {.unnumbered}
+
+Almpanidou, V., Markantonatou, V., & Mazaris, A. D. (2019). Thermal heterogeneity along the migration corridors of sea turtles: Implications for climate change ecology. *Journal of Experimental Marine Biology and Ecology, 520*, 151223. <https://doi.org/10.1016/j.jembe.2019.151223>
+
+Bell, G. (2017). Evolutionary rescue. *Annual Review of Ecology, Evolution, and Systematics, 48*, 605–627.
+
+Bell, G., & Gonzalez, A. (2009). Evolutionary rescue can prevent extinction following environmental change. *Ecology Letters, 12*, 942–948.
+
+Bell, G., & Gonzalez, A. (2011). Adaptation and evolutionary rescue in metapopulations experiencing environmental deterioration. *Science, 332*, 1327–1330.
+
+Bowen, B. W., & Karl, S. A. (2007). Population genetics and phylogeography of sea turtles. *Molecular Ecology, 16*, 4886–4907.
+
+Brown, J. H., & Kodric-Brown, A. (1977). Turnover rates in insular biogeography: Effect of immigration on extinction. *Ecology, 58*, 445–449.
+
+Carlson, S. M., Cunningham, C. J., & Westley, P. A. H. (2014). Evolutionary rescue in a changing world. *Trends in Ecology & Evolution, 29*, 521–530.
+
+Duquesne, E., & Fournier, D. (2025). Climate change redefines sea turtle hotspots: Vessel strike risks and gaps in protected areas. *Science Advances, 11*(26), eadw4495. <https://doi.org/10.1126/sciadv.adw4495>
+
+Fuentes, M. M. P. B., Santos, A. J. B., Abreu-Grobois, A., et al. (2024). Adaptation of sea turtles to climate warming: Will phenological responses be sufficient to counteract changes in reproductive output? *Global Change Biology, 30*(1), e16991. <https://doi.org/10.1111/gcb.16991>
+
+Gomulkiewicz, R., & Holt, R. D. (1995). When does evolution by natural selection prevent extinction? *Evolution, 49*, 201–207.
+
+Gomulkiewicz, R., Holt, R. D., & Barfield, M. (1999). The effects of density dependence and immigration on local adaptation and niche evolution in a black-hole sink environment. *Theoretical Population Biology, 55*, 283–296.
+
+Hawkes, L. A., Broderick, A. C., Godfrey, M. H., & Godley, B. J. (2009). Climate change and marine turtles. *Endangered Species Research, 7*, 137–154.
+
+Holt, R. D., & Gomulkiewicz, R. (1997). How does immigration influence local adaptation? A reexamination of a familiar paradigm. *The American Naturalist, 149*, 563–572.
+
+Jensen, M. P., Allen, C. D., Eguchi, T., et al. (2018). Environmental warming and feminization of one of the largest sea turtle populations in the world. *Current Biology, 28*, 154–159.
+
+Lenormand, T. (2002). Gene flow and the limits to natural selection. *Trends in Ecology & Evolution, 17*, 183–189. [https://doi.org/10.1016/S0169-5347(02)02497-7](https://doi.org/10.1016/S0169-5347(02)02497-7){.uri}
+
+Orr, H. A., & Unckless, R. L. (2014). The population genetics of evolutionary rescue. *PLoS Genetics, 10*(8), e1004551. <https://doi.org/10.1371/journal.pgen.1004551>
+
+Pulliam, H. R. (1988). Sources, sinks, and population regulation. *The American Naturalist, 132*, 652–661.
+
+Tomasini, M., & Peischl, S. (2020). When does gene flow facilitate evolutionary rescue? *Evolution, 74*, 1640–1653. <https://doi.org/10.1111/evo.14038>
+
+Uecker, H., Otto, S. P., & Hermisson, J. (2014). Evolutionary rescue in structured populations. *The American Naturalist, 183*, E17–E35.
+
+# Appendix A: complete analysis code {.unnumbered}
+
+The model functions are shown in Section 2.6. The code below produced all results, figures and tables in this report, in the order in which it is run.
+
+```{r appendix-code, ref.label=c("plot1-trajectory", "migration-sweep", "table-migration", "plot2-migration", "heatmap-functions", "heatmap-selection", "heatmap-warming", "adaptation-time", "table-time", "plot5-time", "analytical-check", "branching-check"), echo=TRUE, eval=FALSE}
+```
+
+# Appendix B: additional figures used in the presentation {.unnumbered}
+
+The following figures appear in our presentation but not in the main text. Each chunk starts with `set.seed(seed)`, so the figures are reproducible and do not change any result above.
+
+```{r presfig-ucurve, echo=TRUE, fig.width=8, fig.height=5, fig.cap="Figure B1. Two simulations without immigration (m = 0, default parameters; y-axis on log scale). Of 100 runs started with set.seed(seed), the first rescued run (teal) and the first non-rescued run (red) are shown; the dashed line is type A in the rescued run."}
+set.seed(seed)
+runs_m0 <- list(); ok_m0 <- logical(0)
+for (k in 1:100) {
+  sim <- simulate_pop(N_init_a, N_init_A, decay_rate, sel_coeff, mut_rate, 0,
+                      N_source_a, max_gen, carrying_capacity)
+  runs_m0[[k]] <- sim
+  fin <- sim[nrow(sim), ]
+  ok_m0[k] <- sum(fin) >= N_init_a + N_init_A && fin["A"] / sum(fin) >= 0.5
+}
+run_ok   <- runs_m0[[which(ok_m0)[1]]]
+run_fail <- runs_m0[[which(!ok_m0)[1]]]
+g <- 0:max_gen
+tot_ok <- rowSums(run_ok); tot_fail <- rowSums(run_fail)
+ext_gen <- which(tot_fail == 0)[1] - 1
+min_gen <- which.min(tot_ok) - 1
+na0 <- function(x) { x[x == 0] <- NA; x }
+par(mar = c(4.5, 4.8, 2, 1))
+plot(g, tot_ok, type = "n", ylim = c(1, 1300), log = "y", las = 1, bty = "l",
+     xlab = "Time (generations)", ylab = "Population size (log scale)")
+abline(h = c(1, 10, 100, 1000), col = "grey90")
+lines(g, na0(run_ok[, "A"]), col = "#1A7F8E", lwd = 1.6, lty = 2)
+lines(g, na0(tot_fail), col = "#D7263D", lwd = 3)
+lines(g, tot_ok, col = "#1A7F8E", lwd = 3)
+points(min_gen, min(tot_ok), pch = 19, col = "#1A7F8E")
+legend("right", bty = "n", cex = 0.85, lwd = c(3, 1.6, 3), lty = c(1, 2, 1),
+       col = c("#1A7F8E", "#1A7F8E", "#D7263D"),
+       legend = c("Rescued run: total", "Rescued run: type A", "Not rescued: total"))
+```
+
+In the rescued run the population fell to `r min(tot_ok)` turtles in generation `r min_gen` before recovering; the non-rescued run went extinct in generation `r ext_gen`. `r sum(ok_m0)` of these 100 runs were rescued.
+
+```{r presfig-bar, echo=TRUE, fig.width=8, fig.height=4.6, fig.cap="Figure B2. Percentage of simulations that recovered and were mostly type A at generation 200 for each migration rate (values from Table 3)."}
+pct <- round(100 * adapt_success)
+bar_cols <- c("#6B7B83", rep("#1A7F8E", 5), "#E09F3E", "#D7263D")
+par(mar = c(5, 4.5, 1, 1))
+b <- barplot(pct, names.arg = N_source_a * migration_rates, col = bar_cols, border = NA,
+             ylim = c(0, 112), las = 1, ylab = "Simulations rescued (%)",
+             xlab = "Immigrants per generation (m x 1000)")
+text(b, pct + 4, paste0(pct, "%"), font = 2)
+```
+
+```{r presfig-expected, echo=TRUE}
+# Deterministic expected total without immigrants (m = 0): N(t+1) = N(t) * W_a(N(t))
+N_det_path <- numeric(max_gen + 1); N_det_path[1] <- N_init_a
+for (t in seq_len(max_gen)) {
+  N_now <- N_det_path[t]
+  N_det_path[t + 1] <- N_now * max(0, 1 - decay_rate -
+                                   (sel_coeff - decay_rate) * N_now / carrying_capacity)
+}
+gen_below1 <- which(N_det_path < 1)[1] - 1
+
+plot_traj_grey <- function(traj) {
+  x <- 0:(nrow(traj) - 1)
+  par(mar = c(5, 4.5, 2, 12), xpd = NA)
+  plot(x, rowSums(traj), type = "l", col = col_total, lwd = 2, las = 1,
+       ylim = c(0, max(rowSums(traj))), xlab = "Time (generations)",
+       ylab = "Population size (number of turtles)")
+  lines(x, traj[, "a"], col = col_a, lwd = 2)
+  lines(x, traj[, "A"], col = col_A, lwd = 2)
+  lines(x, N_det_path, col = "grey45", lwd = 2, lty = 3)
+  segments(0, carrying_capacity, max_gen, carrying_capacity, lty = 2, col = "grey40", xpd = FALSE)
+  legend(x = par("usr")[2] + xinch(0.05), y = par("usr")[4], xjust = 0, yjust = 1,
+         cex = 0.85, seg.len = 1.5,
+         legend = c("Total population", "a (non-adapted)", "A (adapted)", "Carrying capacity K",
+                    "Expected total without\nimmigrants (m = 0)"),
+         col = c(col_total, col_a, col_A, "grey40", "grey45"), lty = c(1, 1, 1, 2, 3),
+         lwd = 2, bty = "n", xpd = NA)
+  par(mar = c(5, 4, 4, 2), xpd = FALSE)
+}
+```
+
+```{r presfig-traj002, echo=TRUE, fig.width=7.5, fig.height=4.3, fig.cap="Figure B3. The run of Figure 2 (m = 0.02) with the deterministic expected total without immigrants (dotted grey)."}
+plot_traj_grey(output)
+```
+
+Without immigrants, the deterministic expected population falls below one turtle in generation `r gen_below1`.
+
+```{r presfig-traj01, echo=TRUE, fig.width=7.5, fig.height=4.3, fig.cap="Figure B4. One simulated trajectory with m = 0.1 (100 expected immigrants per generation), started with set.seed(seed)."}
+set.seed(seed)
+out01 <- simulate_pop(N_init_a = N_init_a, N_init_A = N_init_A,
+                      decay_rate = decay_rate, sel_coeff = sel_coeff,
+                      mut_rate = mut_rate, mig_rate = 0.1,
+                      N_source_a = N_source_a, t_max = max_gen,
+                      carrying_capacity = carrying_capacity)
+plot_traj_grey(out01)
+fin01 <- out01[nrow(out01), ]
+```
+
+In this run, type *a* reached `r out01[11, "a"]` turtles in generation 10 (total `r sum(out01[11, ])`); at generation 200 there were `r fin01["A"]` type-*A* and `r fin01["a"]` type-*a* turtles.
+
+```{r presfig-zoom, echo=TRUE, fig.width=8, fig.height=4.6, fig.cap="Figure B5. Zoom into 60 to 130 immigrants per generation: numbers of type A (red) and type a (blue) at generation 200; dots are single runs (100 per rate), lines are means."}
+zoom_rates <- seq(0.06, 0.13, by = 0.01)
+set.seed(seed)
+zoom_res <- lapply(zoom_rates, function(m) {
+  t(replicate(n_replicates, {
+    sim <- simulate_pop(N_init_a = N_init_a, N_init_A = N_init_A,
+                        decay_rate = decay_rate, sel_coeff = sel_coeff,
+                        mut_rate = mut_rate, mig_rate = m,
+                        N_source_a = N_source_a, t_max = max_gen,
+                        carrying_capacity = carrying_capacity)
+    sim[nrow(sim), ]
+  }))
+})
+zoom_A <- sapply(zoom_res, function(x) mean(x[, "A"]))
+zoom_a <- sapply(zoom_res, function(x) mean(x[, "a"]))
+d <- zoom_A - zoom_a; k <- which(diff(sign(d)) != 0)[1]
+cross_I <- N_source_a * (zoom_rates[k] + (zoom_rates[k + 1] - zoom_rates[k]) * d[k] / (d[k] - d[k + 1]))
+zoom_lost <- sapply(zoom_res, function(x) sum(x[, "A"] == 0))
+par(mar = c(6, 4.5, 1, 1))
+plot(seq_along(zoom_rates), zoom_A, type = "n", xaxt = "n", ylim = c(0, 1000), las = 1,
+     xlab = "", ylab = "Number of turtles at generation 200")
+for (k2 in 1:2) beeswarm::beeswarm(lapply(zoom_res, function(x) x[, c("A", "a")[k2]]),
+                                   at = seq_along(zoom_rates), add = TRUE, pch = 16, cex = 0.45,
+                                   col = adjustcolor(c(col_A, col_a)[k2], alpha.f = 0.25),
+                                   corral = "wrap", corralWidth = 0.6)
+lines(seq_along(zoom_rates), zoom_A, type = "b", pch = 19, col = col_A, lwd = 2)
+lines(seq_along(zoom_rates), zoom_a, type = "b", pch = 17, col = col_a, lwd = 2)
+axis(1, at = seq_along(zoom_rates), labels = FALSE)
+mtext(paste0(zoom_rates, "\n(", N_source_a * zoom_rates, ")"), side = 1, line = 1.8,
+      at = seq_along(zoom_rates), cex = 0.75)
+mtext("Migration rate m (expected immigrants per generation)", side = 1, line = 4.2)
+legend("topright", bty = "n", legend = c("Adapted (A)", "Non-adapted (a)"),
+       col = c(col_A, col_a), pch = c(19, 17), lty = 1, lwd = 2)
+```
+
+The mean numbers of type *A* and type *a* cross at about `r round(cross_I)` immigrants per generation, close to the prediction $sK/2 =$ `r sel_coeff * carrying_capacity / 2` (Section 4.2). Type *A* was lost completely in `r sum(zoom_lost)` of the `r length(zoom_rates) * n_replicates` runs; the wide spread of the red dots shows how strongly the number of type-*A* turtles fluctuates between runs.
+
+```{r shiny-app, echo=FALSE, eval=FALSE}
+
+# Check if 'shiny' package is installed, if not, install it
+if (! "shiny" %in% rownames(installed.packages())) {
+  install.packages("shiny")
+}
+
+# Check if 'shinyWidgets' package is installed, if not, install it
+if (! "shinyWidgets" %in% rownames(installed.packages())) {
+  install.packages("shinyWidgets")
+}
+
+# Load required libraries
+library(shiny)
+library(shinyWidgets)
+
+# The app uses simulate_pop() from the model chunks above, so it runs exactly our model.
+# If you start the app from a new R session, run the chunks that define the functions first.
+if (!exists("simulate_pop")) {
+  stop("Please run the model chunks above first: they define simulate_one_gen() and simulate_pop().")
+}
+
+# Define the user interface (UI)
+ui <- fluidPage(
+  
+  titlePanel("Sea-turtle model: immigration, warming and adaptation"),
+  
+  sidebarLayout(
+    
+    sidebarPanel(
+      # Slider for the rate of population decline (r)
+      sliderInput(inputId = "r",
+                  label = "Warming-related decline rate r:",
+                  min = 0,
+                  max = 0.4,
+                  value = 0.1,
+                  step = 0.01),
+      helpText('How much warming reduces the expected offspring of non-adapted turtles (type a). 0.1 = 10% fewer.'),
+      
+      br(),
+      
+      # Slider for the rate of migration (m)
+      sliderInput(inputId = "m",
+                  label = "Migration rate m:",
+                  min = 0,
+                  max = 0.3,
+                  value = 0.01,
+                  step = 0.001),
+      helpText('Chance that each turtle on the source beach sends one (non-adapted) immigrant per generation. Expected immigrants = m x source size.'),
+      
+      br(),
+      
+      # Slider for the selective advantage of type A (s)
+      sliderInput(inputId = "s",
+                  label = "Selective advantage of type A, s:",
+                  min = 0,
+                  max = 0.4,
+                  value = 0.2,
+                  step = 0.01),
+      helpText('Advantage must be greater than decline rate (s > r) to lift the growth of type A above 1.'),
+      
+      br(),
+      
+      # Slider with text input for mutation probability (u)
+      shinyWidgets::sliderTextInput("u", "Mutation probability u:",
+                                    choices = c(0, 0.00001, 0.0001, 0.001, 0.01),
+                                    selected = 0.001,
+                                    grid = 'T'),
+      helpText('Chance that a type-a offspring mutates into type A.'),
+      
+      br(),
+      
+      # Slider for the size of the source population
+      sliderInput(inputId = "S",
+                  label = "Source population size:",
+                  min = 100,
+                  max = 5000,
+                  value = 1000,
+                  step = 100),
+      helpText('Number of turtles on the cooler source beach (constant, all type a).'),
+      
+      br(),
+      
+      # Slider for the carrying capacity
+      sliderInput(inputId = "K",
+                  label = "Carrying capacity K:",
+                  min = 100,
+                  max = 5000,
+                  value = 1000,
+                  step = 100),
+      helpText ('Population size around which the local beach fluctuates '),
+      
+      br(),
+
+      # Slider for the starting population size (N0)
+      sliderInput(inputId = "N0",
+                  label = "Starting population size N0:",
+                  min = 10,
+                  max = 1000,
+                  value = 100,
+                  step = 10),
+      helpText('Number of type-a turtles at time 0 (there are no type-A turtles at the start).'),
+      
+      br(),
+      
+      # Slider for the number of generations to simulate
+      sliderInput(inputId = "gens",
+                  label = "Number of generations to simulate:",
+                  min = 1,
+                  max = 200,
+                  value = 200),
+      helpText('This determines how long the simulation is run'),
+      
+      br(),
+                  
+      # Slider for the number of populations to simulate
+      sliderInput(inputId = "reps",
+                  label = "Number of populations to simulate:",
+                  min = 1,
+                  max = 100,
+                  value = 10),
+      helpText('This determines how many times the simulation is run, i.e., how many trajectories will appear in the plot'),
+      
+      br(),
+      
+      # Button to recalculate the simulation
+      actionButton(inputId = "recalc",
+                   label = "Recalculate"),
+      helpText('Use this button to rerun the simulation without changing the parameters'),
+      
+      br()
+    ),
+
+    mainPanel(
+      
+      # Plot to display the simulation results
+      plotOutput(outputId = "plot", height = '400px'),
+      
+      # Text output for the share of populations that recovered
+      textOutput(outputId = "percentage"),
+      
+      # Text output for the share of populations that recovered and are mostly type A
+      textOutput(outputId = "adapted"),
+      
+      # Text output for the expected size of the type-a population
+      textOutput(outputId = "expected")
+    )
+  )
+)
+
+# Define the server logic
+server <- function(input, output) {
+  
+  # Function to simulate input$reps populations with our model (simulate_pop) 
+  # and store each run (a matrix with the columns a and A) in a list
+  simulate_pops <- function() {
+    input$recalc # make simulate_pops dependent on recalc-button in order to update when pressed
+    lapply(seq_len(input$reps), function(i) {
+      simulate_pop(
+        N_init_a = input$N0,
+        N_init_A = 0,
+        decay_rate = input$r,
+        sel_coeff = input$s,
+        mut_rate = as.numeric(input$u),
+        mig_rate = input$m,
+        N_source_a = input$S,
+        t_max = input$gens,
+        carrying_capacity = input$K
+      )
+    })
+  }
+  
+  # Reactive expression to calculate a set of results whenever a parameter is changed, or recalc-button is pressed
+    outcomes <- reactive({
+    validate(need(input$s > input$r, "Please choose s larger than r."))
+    simulate_pops()
+  })
+  
+  # Function to generate plot from outcomes
+  output$plot <- renderPlot({
+    runs <- outcomes()
+    n_rows <- input$gens + 1
+    gens <- 0:input$gens
+    
+    # one column per simulated population
+    totals <- vapply(runs, function(x) rowSums(x), numeric(n_rows))
+    pop_a  <- vapply(runs, function(x) x[, "a"], numeric(n_rows))
+    pop_A  <- vapply(runs, function(x) x[, "A"], numeric(n_rows))
+    
+    # Generate plot object
+    plot(0,
+         0,
+         xlim = c(0, input$gens),
+         ylim = c(0, 1.5 * input$K),
+         type = "n",
+         xlab = "Generation",
+         ylab = "Number of turtles")
+    
+    grid()
+    
+    # Plot title
+    mtext(text = "Simulated population sizes over time",
+          font = 2,
+          cex = 1.5,
+          side = 3,
+          adj = 0.1,
+          line = 2,
+          col = "darkslategray")
+    
+    # Draw the total population of every simulation (thin lines)
+    for (k in seq_len(ncol(totals))) {
+      lines(gens, totals[, k], col = adjustcolor("deepskyblue4", alpha.f = 0.4))
+    }
+    
+    # Draw the mean over all simulations (thick lines)
+    lines(gens, rowMeans(totals), col = col_total, lwd = 3)
+    lines(gens, rowMeans(pop_a), col = col_a, lwd = 3)
+    lines(gens, rowMeans(pop_A), col = col_A, lwd = 3)
+
+    legend("topleft", bty = "n",
+           legend = c("Total (each simulation)", "Mean total", "Mean type a", "Mean type A"),
+           col = c("deepskyblue4", col_total, col_a, col_A),
+           lty = 1, lwd = c(1, 3, 3, 3))
+  })
+  
+  # Display share of populations that are back to their starting size
+  output$percentage <- renderText({
+    runs <- outcomes()
+    final_total <- vapply(runs, function(x) sum(x[nrow(x), ]), numeric(1))
+    saved <- sum(final_total >= input$N0)
+    paste('Population rebound (final size at least N0): ', saved, '/', input$reps,
+          ' (', round(saved / input$reps * 100, 2), '%)', sep = '')
+  })
+  
+  # Display share of populations that rebounded AND are at least 50% type A
+  output$adapted <- renderText({
+    runs <- outcomes()
+    final_total <- vapply(runs, function(x) sum(x[nrow(x), ]), numeric(1))
+    final_A     <- vapply(runs, function(x) x[nrow(x), "A"], numeric(1))
+    adapted <- sum(final_total >= input$N0 & final_A / final_total >= 0.5)
+    paste('Rebound and at least 50% type A: ', adapted, '/', input$reps,
+          ' (', round(adapted / input$reps * 100, 2), '%)', sep = '')
+  })
+  
+  # Display the average final population size over all simulations
+  output$expected <- renderText({
+    runs <- outcomes()
+    final_total <- vapply(runs, function(x) sum(x[nrow(x), ]), numeric(1))
+    paste('Average final population size: ', round(mean(final_total)),
+          ' turtles (carrying capacity K = ', input$K, ')', sep = '')
+  })
+  
+}
+
+# Create the Shiny app
+shinyApp(ui = ui, server = server)
+
+```

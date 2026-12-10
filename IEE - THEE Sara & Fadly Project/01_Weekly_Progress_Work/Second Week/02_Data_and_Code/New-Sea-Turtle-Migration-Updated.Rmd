@@ -1,0 +1,140 @@
+---
+title: "Sea-Turtle Migration Model"
+output: html_notebook
+---
+
+| Code | Meaning in the sea-turtle model |
+|---|---|
+| `N_a` | Usual turtles on the warming beach |
+| `N_A` | Adapted turtles on the warming beach |
+| `N_source_A` | Adapted turtles on the cooler/source beach |
+| `decay_rate` | Reduction in growth caused by warming |
+| `sel_coeff` | Growth advantage of adapted turtles |
+| `mut_rate` | Mutation rate from type `a` to type `A` |
+| `mig_rate` | Probability that a source-beach offspring successfully migrates to the warming beach |
+| `growth_ref` | Low-density growth rate on the source beach |
+| `K` | Carrying capacity of the source beach |
+
+## Simulate one generation
+
+```{r}
+simulate_one_gen <- function(N_a, N_A, N_source_A,
+                             decay_rate, sel_coeff, mut_rate,
+                             mig_rate = 0, growth_ref = 0.5, K = 500) {
+
+  # 1. Reproduction on the warming beach
+  offsp_a <- rpois(1, max(0, N_a * (1 - decay_rate)))
+  offsp_A <- rpois(1, max(0, N_A * (1 - decay_rate + sel_coeff)))
+
+  # 2. Mutation: some type-a offspring become type A
+  mut_a_to_A <- min(rpois(1, offsp_a * mut_rate), offsp_a)
+  N_a_new <- offsp_a - mut_a_to_A
+
+  # 3. Reproduction on the source beach, limited by carrying capacity K
+  source_growth <- (1 + growth_ref) /
+    (1 + growth_ref * N_source_A / K)
+  offsp_source <- rpois(1, N_source_A * source_growth)
+
+  # 4. Successful migration in one step; mig_rate includes survival
+  mig_arrivals <- rbinom(1, size = offsp_source, prob = mig_rate)
+  N_source_A_new <- offsp_source - mig_arrivals
+
+  # 5. Add successful migrants to adapted turtles on the warming beach
+  N_A_new <- offsp_A + mut_a_to_A + mig_arrivals
+
+  # Population size and type frequencies on the warming beach
+  N_total <- N_a_new + N_A_new
+  freq_a <- if (N_total > 0) N_a_new / N_total else NA_real_
+  freq_A <- if (N_total > 0) N_A_new / N_total else NA_real_
+
+  return(c(N_a = N_a_new,
+           N_A = N_A_new,
+           N_source_A = N_source_A_new,
+           N_total = N_total,
+           freq_a = freq_a,
+           freq_A = freq_A))
+}
+
+# Example: simulate one generation
+print(simulate_one_gen(
+  N_a = 100, N_A = 0, N_source_A = 100,
+  decay_rate = 0.1, sel_coeff = 0.2, mut_rate = 0.001,
+  mig_rate = 0.005, growth_ref = 0.5, K = 500
+))
+```
+
+## Simulate population trajectories and compare migration rates
+
+```{r}
+simulate_pop <- function(N_init_a, N_init_A, decay_rate, sel_coeff,
+                         mut_rate, t_max, mig_rate = 0,
+                         N_source_A = 0, growth_ref = 0.5, K = 500) {
+
+  # Keep the three populations: a and A on the warming beach, A on the source beach
+  pop_new <- c(N_init_a, N_init_A, N_source_A)
+  pop_matrix <- matrix(pop_new, nrow = 1)
+
+  for (i in seq_len(t_max)) {
+    gen_result <- simulate_one_gen(
+      N_a = pop_new[1], N_A = pop_new[2], N_source_A = pop_new[3],
+      decay_rate = decay_rate, sel_coeff = sel_coeff, mut_rate = mut_rate,
+      mig_rate = mig_rate, growth_ref = growth_ref, K = K
+    )
+
+    # Keep only the three population counts for the next generation
+    pop_new <- c(gen_result["N_a"], gen_result["N_A"], gen_result["N_source_A"])
+    pop_matrix <- rbind(pop_matrix, pop_new)
+
+    # Stop if the warming-beach population recovers or all turtles die
+    if (sum(pop_new[1:2]) >= 1.5 * (N_init_a + N_init_A) || sum(pop_new) == 0) break
+  }
+
+  rownames(pop_matrix) <- 0:(nrow(pop_matrix) - 1)
+  colnames(pop_matrix) <- c("a", "A", "source_A")
+  return(pop_matrix)
+}
+
+# Starting values and fixed model parameters
+max_gen <- 1000
+init_a <- 100
+init_A <- 0
+decay_rate <- 0.1
+sel_coeff <- 0.2
+mut_rate <- 0.001
+N_source_A <- 100
+growth_ref <- 0.5
+K <- 500
+
+# Compare different migration rates and estimate recovery probability
+set.seed(123)                  # Makes the random results reproducible
+migration_rates <- seq(0, 0.20, by = 0.02)
+n_replicates <- 100            # Simulations per migration rate
+recovery_probability <- numeric(length(migration_rates))
+recovery_threshold <- 1.5 * (init_a + init_A)
+
+for (j in seq_along(migration_rates)) {
+  recovered <- logical(n_replicates)
+
+  for (rep in seq_len(n_replicates)) {
+    output <- simulate_pop(
+      N_init_a = init_a, N_init_A = init_A,
+      decay_rate = decay_rate, sel_coeff = sel_coeff,
+      mut_rate = mut_rate, t_max = max_gen,
+      mig_rate = migration_rates[j],
+      N_source_A = N_source_A, growth_ref = growth_ref, K = K
+    )
+
+    final_home_population <- sum(output[nrow(output), c("a", "A")])
+    recovered[rep] <- final_home_population >= recovery_threshold
+  }
+
+  recovery_probability[j] <- mean(recovered)
+}
+
+# X-axis: successful migration rate. Y-axis: probability of recovery.
+plot(migration_rates * 100, recovery_probability,
+     type = "b", pch = 19, ylim = c(0, 1),
+     xlab = "Successful migration rate (%)",
+     ylab = "Probability of recovery",
+     main = "Recovery probability at different migration rates")
+```
