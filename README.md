@@ -1,6 +1,6 @@
-####### Reviewed Immigration-Model-Final
+<sub>Reviewed Immigration-Model-Final</sub>
 
-###### Authors Sara Costanzo & Fadly Muhammad
+<sub>Authors Sara Costanzo & Fadly Muhammad</sub>
 
 # Evolutionary rescue with immigration: a sea turtle case study
 
