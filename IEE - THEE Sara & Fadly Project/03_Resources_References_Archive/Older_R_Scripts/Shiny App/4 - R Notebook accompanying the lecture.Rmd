@@ -1,0 +1,323 @@
+---
+title: "Model of evolutionary rescue in discrete time"
+author: "Claudia Bank"
+date: "2025-12-04"
+runtime: shiny
+---
+
+
+<style>
+/* Increase size of all embedded Shiny apps - this is to make the document look nicer */
+iframe.shiny-frame {
+  height: 1500px !important;
+  width: 100% !important;
+  overflow: visible !important;
+}
+</style>
+
+
+In the following, we will simulate the evolutionary rescue model introduced in the lecture.
+
+***
+
+## Simulating evolutionary rescue in discrete time
+
+In this notebook, we are implementing simulations of evolutionary rescue by a single mutation in discrete time, as discussed and analyzed in the work by Orr & Unckless. The model is as follows: a haploid population starts with a given number of wild-type and mutant individuals. Because of a sudden environmental change, the wild type is unfit and declines in the new environment. The mutant is beneficial and can survive and expand in the new environment, but it starts at a low (or zero) frequency in the total population. In order to rescue the population, it has to outcompete the wild type. If the mutant is not present at time 0, it has to appear through mutation and then spread in the population before extinction occurs.
+
+## List of variables and parameters
+- $N_a$ current size of the wild-type (a) population (changes over time)
+- $N_A$ current size of the mutant (A) population (changes over time)
+- `N_init_a` initial population size of wild-type population (should be a positive integer)
+- `N_init_A` initial population size of the mutant population (should be a non-negative integer)
+- `decay_rate` detrimental effect of the environment on the wild type (i.e., the wild-type population decays at this rate; should be >0 to induce potential extinction)
+- `sel_coeff` selective advantage of the mutant over the wild type (should be >decay_rate to allow for evolutionary rescue)
+- `mut_rate` mutation rate from the wild type to the mutant genotype (should be >0 and small)
+- `t_max` number of generations after which to stop the simulation (should be an integer >0; this is not a model parameter but a setting for the simulations). In the code presented here, the simulation stops automatically if the population goes extinct, or if it recovers and exceeds 1.5 times the original total population size, so `t_max` can be set to a large value without creating extremely long simulation times.
+
+## Simulate one generation of population size change
+We want to observe the numbers of wild-type and mutant individuals over time. As first step, we simulate one generation of the population. At time $t$, the population has $N_a$ wild-type individuals and $N_A$ mutant individuals. First, these reproduce. This is modeled by drawing a Poisson random variable according to the expected absolute number $N_a \cdot (1-r)$ of wild-type individuals, where $r$ is the decay rate of the wild type, and $N_A \cdot (1-r+s)$ of mutant individuals, where $s$ is the selective advantage of the mutant over the wild time. Then mutation from $a$ to $A$ occurs as a Poisson random variable according to the given mutation rate. This defines the composition of the population at time $t+1$.
+```{r}
+simulate_one_gen <- function(N_a, N_A, decay_rate, sel_coeff, mut_rate) {
+  # draw offspring according to Poisson distribution
+  offsp_a <- rpois(1, N_a * (1-decay_rate))
+  offsp_A <- rpois(1, N_A * (1-decay_rate+sel_coeff))
+  # draw new mutants according to Poisson distribution
+  mut_a_to_A <- rpois(1, offsp_a * mut_rate)
+  
+  # determine new population sizes of wild type and mutant
+  N_a_new <- offsp_a - mut_a_to_A
+  N_A_new <- offsp_A + mut_a_to_A
+  
+  return(c(N_a_new, N_A_new))
+}
+# Test the function
+# The output is the number of a individuals and the number of A individuals in the next generation
+print(simulate_one_gen(100,0,0.1,0.2,0.01))
+``` 
+
+## Simulate a population trajectory
+We can now trace the dynamics of the population from one generation to another, but this is not enough. We want to follow the population from time 0 until it either is rescued or goes extinct. This is what the following function does.
+```{r}
+simulate_pop <- function(N_init_a, N_init_A, decay_rate, sel_coeff, mut_rate, t_max) {
+  # Create the vector in which to save the results
+  pop_vector <- c(N_init_a, N_init_A)
+  # initiate the variables
+  pop_new <- c(N_init_a, N_init_A)
+  
+  # run the simulation until generation t_max
+  for (i in 1:t_max+1) {
+    # redefine the current population one generation later
+    pop_new <- simulate_one_gen(pop_new[1],pop_new[2], decay_rate, sel_coeff, mut_rate)
+    # add the new population sizes to the output vector
+    pop_vector <- rbind(pop_vector,pop_new)
+    # condition to stop the simulation before t_max: either the population exceeds 1.5 times the original population size, or it goes extinct
+    if (pop_new[1]+pop_new[2]>=1.5*(N_init_a+ N_init_A) | pop_new[1]+pop_new[2]==0) break
+  }
+  
+  # define the row and column names of the output vector
+  rownames(pop_vector) <- (0:t_max)[1:length(pop_vector[,1])] # note that the vector has to be cut if the simulation stopped early
+  colnames(pop_vector) <- c("a","A")
+  # return the result
+  return(pop_vector)	
+}
+# Test the function and plot the result
+# set t_max to a value to be used througout
+max_gen <- 1000
+# create your simulation data
+output <- simulate_pop(100,0,0.1,0.2,0.01,max_gen)
+# show the last few lines of the data table
+print(tail(output))
+# plot the output - note that the plot range and the x axis have to be adjusted based on the length of the table
+# determine x axis range 
+x_range <- 0:(length(output[,1])-1)
+# this plots the total population size
+plot(x_range,output[,1]+output[,2],type='l',ylim=c(0,max(output[,1]+output[,2])),xlab = "Generation",ylab = "Population size")
+# add number of wild type individuals
+lines(x_range,output[,1], col="blue")
+# add number of mutant individuals
+lines(x_range,output[,2], col="red")
+``` 
+
+## Implementation in a Shiny App
+This is the same model implemented as a Shiny App.
+```{r, echo=FALSE}
+# Check if 'shiny' package is installed, if not, install it
+if (! "shiny" %in% rownames(installed.packages())) {
+  install.packages("shiny")
+}
+
+# Check if 'shinyWidgets' package is installed, if not, install it
+if (! "shinyWidgets" %in% rownames(installed.packages())) {
+  install.packages("shinyWidgets")
+}
+
+# Load required libraries
+library(shiny)
+library(shinyWidgets)
+
+# Define the user interface (UI)
+ui <- fluidPage(
+  
+  titlePanel("Evolutionary Rescue Simulation"),
+  
+  sidebarLayout(
+    
+    sidebarPanel(
+      # Slider for the starting frequency of mutants (p)
+      sliderInput(inputId = "p",
+                  label = "Starting frequency of mutants p0:",
+                  min = 0,
+                  max = 0.05,
+                  value = 0,
+                  step = 0.001), 
+      helpText('This parameter determines the standing genetic variation. If it is 0, only new mutations can rescue the population'),
+      
+      br(),
+      
+      # Slider for the rate of population decline (r)
+      sliderInput(inputId = "r",
+                  label = "Rate of population decline r:",
+                  min = 0,
+                  max = 0.4,
+                  value = 0.05,
+                  step = 0.001),
+      helpText('This parameter determines how fast the population initially declines'),
+      
+      br(),
+ 
+      # Slider for the selective advantage of mutants (s)
+      sliderInput(inputId = "s",
+                  label = "Selective advantage of mutants s:",
+                  min = 0,
+                  max = 0.4,
+                  value = 0.1,
+                  step = 0.001),
+      helpText('Advantage must be greater than decline rate (s>r) to lift fitness of mutants above 1.'),
+      
+      br(),
+      
+      # Slider with text input for mutation probability (u)
+      shinyWidgets::sliderTextInput("u","Mutation probability u:",
+                                    choices=c(0, 0.000001, 0.00001, 0.0001, 0.001),
+                                    selected=0.000001,
+                                    grid = 'T'),
+      helpText('This is the probability at which a beneficial mutation occurs per new offspring'),
+      
+      br(),
+
+      # Slider for the starting population size (N0)
+      sliderInput(inputId = "N0",
+                  label = "Starting population size N0:",
+                  min = 1,
+                  max = 1000,
+                  value = 100,
+                  step =10),
+      helpText('This is the population size at time 0'),
+      
+      br(),
+      
+      # Slider for the number of generations to simulate
+      sliderInput(inputId = "gens",
+                  label = "Number of generations to simulate:",
+                  min = 1,
+                  max = 200,
+                  value = 100),
+      helpText('This determines how long the simulation is run'),
+      
+      br(),
+                  
+      # Slider for the number of populations to simulate
+      sliderInput(inputId = "reps",
+                  label = "Number of populations to simulate:",
+                  min = 1,
+                  max = 100,
+                  value = 5),
+      helpText('This determines how many times the simulation is run, i.e., how many trajectories will appear in the plot'),
+      
+      br(),
+      
+      # Button to recalculate the simulation
+      actionButton(inputId = "recalc",
+                   label = "Recalculate"),
+      helpText('Use this button to rerun the simulation without changing the parameters'),
+      
+      br()
+    ),
+
+    mainPanel(
+      
+      # Plot to display the simulation results
+      plotOutput(outputId = "plot", height = '400px'),
+      
+      # Text output for survivor percentage
+      textOutput(outputId = "percentage"),
+      
+      # Text output for expected rescue probability
+      textOutput(outputId = "expected")
+    )
+  )
+)
+
+# Define the server logic
+server <- function(input, output) {
+
+  # Function to forward a single population one generation
+  forward <- function(N_a, N_A, r, s, u) {
+    offsp_a = rpois(1, N_a * (1-r))
+    offsp_A = rpois(1, N_A * (1-r+s))
+    mut_a_to_A = rpois(1, N_a * u)
+    
+    N_a_new <- max(offsp_a - mut_a_to_A, 0)
+    N_A_new <-  ifelse(N_A < 2*input$N0, offsp_A + mut_a_to_A, 2*input$N0)
+    
+    return(c(N_a_new, N_A_new))
+  }
+  
+  # Function to simulate one population
+  simulate_1pop <- function(N0, p, r, s, u, gens) {
+    Ns = c(N0*(1-p), N0*p)
+    for (i in 1:gens) {
+      nextN = forward(Ns[2*i-1], Ns[2*i], r, s, u)
+      Ns = c(Ns, nextN) 
+    }
+
+    return(Ns)	# odd indices are N_a, even indices N_A
+  }
+  
+  # Function to convert split 'Ns' from simulate_1pop to a list of overall population sizes
+  add_Ns <- function(Ns) {
+    new_Ns = vector()
+    for (i in 1:(length(Ns)/2)) new_Ns = append(new_Ns, Ns[2*i - 1] + Ns[2*i])
+
+    return(new_Ns)
+  }
+  
+  # Function to simulate input$reps populations and store them as columns of a matrix
+  simulate_pops <- function() {
+    input$recalc # make simulate_pops dependent on recalc-button in order to update when pressed
+    out = vector()
+    for (i in 1:input$reps) out = append(out, add_Ns(simulate_1pop(input$N0, input$p, input$r, input$s, input$u, input$gens)))
+    M = matrix(data=out, ncol = input$reps, nrow = input$gens+1)
+    return(M)	
+  }
+  
+  # Reactive expression to calculate a set of results whenever a parameter is changed, or recalc-button is pressed
+  outcomes <- reactive(simulate_pops())
+  
+  # Function to generate plot from outcomes
+  output$plot <- renderPlot({
+    # Generate plot object
+  	plot(0,
+  	     0,
+  	     xlim = c(0,input$gens),
+  	     ylim = c(0,input$N0),
+  	     type = "n",
+  	     xlab = "Generation",
+  	     ylab = "Population Size")
+    
+    grid()
+    
+    # Plot title
+    mtext(text = "Simulated population sizes over time",
+          font = 2,
+          cex = 1.5,
+          side = 3,
+          adj = 0.1,
+          line = 2,
+          col = "darkslategray")
+    
+    # Draw points
+    apply(outcomes(),
+          2,
+          points,
+          x = 0:input$gens,
+          pch = 19,
+          col = "deepskyblue4")
+    
+    # Draw lines
+  	apply(outcomes(),
+  	      2,
+  	      lines,
+  	      x = 0:input$gens,
+  	      col = "deepskyblue4")
+  })
+  
+  # Display survivor percentage from outcomes
+  output$percentage <- renderText({
+      lastGen = outcomes()[input$gens+1,]
+  		saved = length(lastGen[lastGen >= input$N0])
+  		paste('Population rebound: ', saved, '/', input$reps, ' (', round(saved/input$reps*100, 2), '%)', sep = '')
+  })
+  
+  # Display expectation value after Orr & Unckless 2014
+  output$expected <- renderText({
+    formula = max(0, (1 - exp(-2*input$N0*(input$s - input$r)*(input$p*input$r + input$u) / input$r)) * 100)
+    paste('Expected rescue probability:', round(formula, 2), '%')
+  })
+}
+
+# Create the Shiny app
+shinyApp(ui = ui, server = server)
+```
+
+

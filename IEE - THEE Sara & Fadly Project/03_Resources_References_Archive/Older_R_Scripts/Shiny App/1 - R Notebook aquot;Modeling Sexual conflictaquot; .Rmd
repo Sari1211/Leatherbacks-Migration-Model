@@ -1,0 +1,406 @@
+---
+title: "Modelling sexual conflict"
+author: "Claudia Bank"
+date: '2025-11-24'
+output: html_document
+runtime: shiny
+---
+
+<style>
+/* Increase size of all embedded Shiny apps - this is to make the document look nicer */
+iframe.shiny-frame {
+  height: 600px !important;
+  width: 100% !important;
+  overflow: visible !important;
+}
+</style>
+
+With this code, you can reproduce the different visualizations discussed during the lecture. ChatGPT was used to help prepare this code, especially to create pretty-looking figures using `ggplot`.
+
+```{r, echo=FALSE}
+# Install and load necessary packages
+if (!require("shiny")) install.packages("shiny")
+if (!require("shinyWidgets")) install.packages("shinyWidgets")
+if (!require("ggplot2")) install.packages("ggplot2")
+
+library(shiny)
+library(shinyWidgets)
+library(ggplot2)
+
+```
+
+# Model 1: Agressive males have a mating advantage, but the mated females have reduced fecundity
+
+## Plot the function that determines the male mating advantage of A individuals
+This is an interactive visualization of the male mating advantage. That is why the code looks a bit more complicated than standard R code.
+
+```{r, echo=FALSE}
+# Define UI for application
+ui <- fluidPage(
+  titlePanel("Male mating advantage"),
+  
+  sidebarLayout(
+    sidebarPanel(
+      # Slider input for m, ranging from 1 to 10 with default value 2
+      sliderInput("m_value", "Choose m:", min = 1, max = 10, value = 2),
+    ),
+    
+    mainPanel(
+      # Output for the plot
+      plotOutput("function_plot")
+    )
+  )
+)
+
+# Define server logic
+server <- function(input, output) {
+  
+  # Reactive expression to generate data for plotting
+  computed_data <- reactive({
+    x <- seq(0, 1, length.out = 100)  # Generate x values
+    
+    # Calculate y values for both functions based on the slider input
+    y1 <- (input$m_value * x) / (input$m_value * x + (1 - x))
+    y2 <- x
+    
+    # Create a data frame with x, y1, and y2 values
+    data.frame(x = x, y1 = y1, y2 = y2)
+  })
+  
+  # Output for the plot
+  output$function_plot <- renderPlot({
+    # Create a ggplot with the computed data
+    plot_data <- computed_data()
+    
+    ggplot(plot_data, aes(x = x)) +
+      # Plot the first function with a red line
+      geom_line(aes(y = y1, color = "Function: (m*x)/(m*x+(1-x))")) +
+      # Plot the second function with a blue line
+      geom_line(aes(y = y2, color = "Function: x")) +
+      # Add labels and title
+      labs(title = "Function Comparison",
+           x = "Frequency of A allele, x",
+           y = "Probability that a mating male has allele A, y") +
+      # Add a legend
+      scale_color_manual(values = c("red", "blue"),
+                         name = "Functions",
+                         labels = c("(m*x)/(m*x+(1-x))", "x")) +
+    # Adjust the aspect ratio
+      coord_fixed(ratio = 1)
+  })
+}
+
+# Run the application
+shinyApp(ui, server)
+```
+
+## Code that computes the frequency change between generation $t$ and $t+1$
+This code is the actual piece of modeling and worth taking a closer look at. Here we specify how the frequency of the A allele (denoted as $x$) changes from one generation to another. The following function takes all the steps that were outlined as equations during the lecture.
+
+```{r}
+# specify the name of the function and the input variables and parameters
+simulate_one_gen_1 <- function(x,mating_advantage_m,fecundity_reduction_b,batch_size_B,total_offspring_N)
+{
+  # compute mating advantage
+  y <- (mating_advantage_m*x)/(mating_advantage_m*x+(1-x))
+  # During code development, it is sometimes useful to print out the individual steps - once the code works, we do not want to execute the following line any more.
+  # print(y)
+  
+  # compute mating proportions
+  mating_AA <- x*y
+  mating_Aa <- x*(1-y)
+  mating_aA <- (1-x)*y
+  mating_aa <- (1-x)*(1-y)
+  # print(c(mating_AA,mating_Aa,mating_aA,mating_aa))
+  
+  # compute new numbers of A and a individuals
+  new_number_A = total_offspring_N*(mating_AA*fecundity_reduction_b*batch_size_B+1/2*mating_Aa*batch_size_B+1/2*mating_aA*fecundity_reduction_b*batch_size_B)
+  new_number_a = total_offspring_N*(1/2*mating_Aa*batch_size_B+1/2*mating_aA*fecundity_reduction_b*batch_size_B+mating_aa*batch_size_B)
+  #print(c(new_number_A,new_number_a))
+  
+  # return output
+  return(new_number_A/(new_number_A+new_number_a))
+}
+
+# test the function
+simulate_one_gen_1(0.5,2,0.9,10,1000)
+```
+
+## Plot the change in frequency over time depending on the model parameters
+Again, this is implemented as a Shiny App such that you can dynamically test the effect of changing the parameters.
+
+```{r, echo=FALSE}
+# Define UI for application
+ui <- fluidPage(
+  titlePanel("Function to simulate one generation of evolution"),
+  
+  sidebarLayout(
+    sidebarPanel(
+      # Slider inputs for parameters
+      sliderInput("m_value", "Choose mating advantage (m):", min = 1, max = 10, value = 2),
+      sliderInput("b_value", "Choose fecundity reduction (b):", min = 0, max = 1, value = 0.9),
+      sliderInput("B_value", "Choose batch size (B):", min = 1, max = 100, value = 10),
+      sliderInput("N_value", "Choose total offspring (N):", min = 100, max = 1000, value = 100),
+    ),
+    
+    mainPanel(
+      # Output for the plot
+      plotOutput("function_plot")
+    )
+  )
+)
+
+# Define server logic
+server <- function(input, output) {
+  
+  # Reactive expression to generate data for plotting
+  computed_data <- reactive({
+    x <- seq(0, 1, length.out = 100)  # Generate x values
+    
+    # Calculate y values based on the simulate_one_gen function
+    y <- simulate_one_gen_1(x, input$m_value, input$b_value, input$B_value, input$N_value)
+    
+    # Create a data frame with x and y values
+    data.frame(x = x, y = y)
+  })
+  
+  # Output for the plot
+  output$function_plot <- renderPlot({
+    # Create a ggplot with the computed data
+    plot_data <- computed_data()
+    
+    ggplot(plot_data, aes(x = x, y = y)) +
+      geom_line(color = "blue") +
+      labs(title = "Simulate one generation of evolution",
+           x = "Frequency of A in generation t, x",
+           y = "Frequency of A in generation t+1, x'") +
+      theme_minimal() +
+      # Adjust the aspect ratio
+      coord_fixed(ratio = 1) +
+      # Add a gray dotted line for y=x
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "gray")
+  })
+}
+
+# Run the application
+shinyApp(ui, server)
+
+```
+
+## Plot the general result
+By doing some math, we arrived at an equation that predicts the model outcome based the values of two parameters, the male mating advantage $m$ and the fecundity reduction of A-mated females, $b$. This is what the final result looks like visually.
+
+```{r, echo=FALSE}
+
+# Generate data for the plot
+m_values <- seq(1, 10, by = 0.1)
+b_values <- 1 / m_values
+
+# Create a data frame
+data <- data.frame(m = m_values, b = b_values)
+
+# Create a ggplot with annotations
+plot <- ggplot(data, aes(x = m, y = b)) +
+  geom_ribbon(aes(ymax = b, ymin = 0), fill = "lightblue") +
+  geom_ribbon(aes(ymax = Inf, ymin = b), fill = "lightcoral") +
+  geom_line(color = "black") +
+  
+  # Annotate the areas under and above the curve
+  annotate(
+    "text",
+    x = 2, y = 0.1,
+    label = "A is lost",
+    color = "darkblue",
+    size = 4
+  ) +
+  annotate(
+    "text",
+    x = 6, y = 0.7,
+    label = "A becomes fixed",
+    color = "darkred",
+    size = 4
+  ) +
+  
+  # Add labels and title
+  labs(
+    title = "A becomes fixed or lost based on b = 1/m",
+    x = "Male mating advantage, m",
+    y = "Female fecundity reduction, b"
+  ) +
+  
+  # Customize theme
+  theme_minimal()
+
+# Display the plot
+print(plot)
+```
+
+If you got worried because this looks complicated to code, here is a simpler version. This was created with the following ChatGPT prompt: *write a base r code block plotting the function b = 1/m with m from 1 to 10 on the x axis and b from 0 to 1 on the y axis - annotate the code clearly*.
+
+```{r}
+# Define the range of m values from 1 to 10
+m_values <- 1:10
+
+# Calculate corresponding b values using the formula b = 1/m
+b_values <- 1 / m_values
+
+# Create a plot with m on the x-axis and b on the y-axis
+plot(m_values, b_values, type = "b", pch = 16, col = "blue",
+     main = "Plot of b = 1/m",
+     xlab = "m values",
+     ylab = "b values",
+     ylim = c(0, 1))  # Set the y-axis limits from 0 to 1
+
+# Add grid lines for better readability
+grid()
+
+# Annotate the plot with a legend
+legend("topright", legend = "b = 1/m", col = "blue", pch = 16, cex = 0.8)
+
+# Add a title to the plot
+title(main = "Plot of b = 1/m", sub = "m values from 1 to 10")
+```
+
+# Model 2: $A$ males have a mating advantage, and $A$ females have reduced fecundity **no matter who they mate with**
+A small difference in the model introduces a quite different behavior of the model!
+
+## Simulation code for one generation of evolution
+This simulates one generation of evolution in this model. The mating function remains the same but the offspring is determined differently than before.
+
+```{r}
+simulate_one_gen <- function(x,mating_advantage_m,fecundity_reduction_f,batch_size_B,total_offspring_N)
+{
+  # compute male mating advantage
+  y <- (mating_advantage_m*x)/(mating_advantage_m*x+(1-x))
+  # print(y)
+  
+  # compute mating proportions
+  mating_AA <- x*y
+  mating_Aa <- x*(1-y)
+  mating_aA <- (1-x)*y
+  mating_aa <- (1-x)*(1-y)
+  # print(c(mating_AA,mating_Aa,mating_aA,mating_aa))
+  
+  # compute new numbers of A and a individuals - now the fecundity reduction depends on the female's genotype
+  new_number_A = total_offspring_N*(mating_AA*batch_size_B*fecundity_reduction_f+1/2*mating_Aa*batch_size_B*fecundity_reduction_f+1/2*mating_aA*batch_size_B)
+  new_number_a = total_offspring_N*(1/2*mating_Aa*batch_size_B*fecundity_reduction_f+1/2*mating_aA*batch_size_B+mating_aa*batch_size_B)
+  #print(c(new_number_A,new_number_a))
+  
+  # return output
+  return(new_number_A/(new_number_A+new_number_a))
+}
+
+# test the function
+simulate_one_gen(0.5,2,0.9,10,1000)
+```
+
+## Plot frequency change
+Plot the function that gives us the frequency change in one generation.
+
+```{r, echo=FALSE}
+# Define UI for application
+ui <- fluidPage(
+  titlePanel("Frequency change between two generations"),
+  
+  sidebarLayout(
+    sidebarPanel(
+      # Slider inputs for parameters
+      sliderInput("m_value", "Choose mating advantage (m):", min = 1, max = 10, value = 2),
+      sliderInput("b_value", "Choose fecundity reduction (f):", min = 0, max = 1, value = 0.9),
+      sliderInput("B_value", "Choose batch size (B):", min = 1, max = 100, value = 10),
+      sliderInput("N_value", "Choose total offspring (N):", min = 100, max = 1000, value = 100),
+    ),
+    
+    mainPanel(
+      # Output for the plot
+      plotOutput("function_plot")
+    )
+  )
+)
+
+# Define server logic
+server <- function(input, output) {
+  
+  # Reactive expression to generate data for plotting
+  computed_data <- reactive({
+    x <- seq(0, 1, length.out = 100)  # Generate x values
+    
+    # Calculate y values based on the simulate_one_gen function
+    y <- simulate_one_gen(x, input$m_value, input$b_value, input$B_value, input$N_value)
+    
+    # Create a data frame with x and y values
+    data.frame(x = x, y = y)
+  })
+  
+  # Output for the plot
+  output$function_plot <- renderPlot({
+    # Create a ggplot with the computed data
+    plot_data <- computed_data()
+    
+    ggplot(plot_data, aes(x = x, y = y)) +
+      geom_line(color = "blue") +
+      labs(title = "Frequency change between two generations",
+           x = "x",
+           y = "Result") +
+      theme_minimal() +
+      # Adjust the aspect ratio
+      coord_fixed(ratio = 1) +
+      # Add a gray dotted line for y=x
+  geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "gray")
+  })
+}
+
+# Run the application
+shinyApp(ui, server)
+
+```
+
+## Plot the general result
+After doing the math, we can again plot the general result.
+
+```{r, echo=FALSE}
+
+# Generate data for the plot
+m_values <- seq(1, 10, by = 0.001)
+b_values_1 <- 2 - m_values
+b_values_1[b_values_1 < 0] <- 0
+b_values_2 <- m_values / (-1 + 2 * m_values)
+
+# Create a data frame
+data <- data.frame(m = m_values, b1 = b_values_1, b2 = b_values_2)
+
+# Create a ggplot with annotations
+plot <- ggplot(data, aes(x = m, y = b2)) +
+  geom_ribbon(aes(ymax = b1, ymin = 0), fill = "lightblue") +
+  geom_ribbon(aes(ymax = b2, ymin = b1), fill = "lightcoral") +
+  geom_ribbon(aes(ymax = Inf, ymin = b2), fill = "lightyellow") +
+  
+  # Annotate the areas under and above the curve
+  # Annotate the areas under and above the curve
+  annotate(
+    "text",
+    x = 5, y = 0.4,
+    label = "Stable polymorphism of A and a",
+    color = "darkred",
+    size = 4
+  ) +
+  
+  # Add labels and title
+  labs(
+    title = "There is a range of parameter values for which both A and a persist",
+    x = "Male mating advantage of A carriers, m",
+    y = "Fecundity of A carrying females, f"
+  ) +
+  
+   # Customize y-axis range
+  scale_y_continuous(limits = c(0, 1)) +
+  
+  # Customize theme
+  theme_minimal()
+  
+
+# Display the plot
+print(plot)
+
+```
+
